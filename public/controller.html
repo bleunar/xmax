@@ -5,78 +5,259 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gift Exchange · Controller</title>
 <style>
-  :root { color-scheme: light dark; --accent: #1ed760; --bad: #e5484d; font-family: system-ui, sans-serif; }
-  body { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; line-height: 1.4; }
-  h1 { margin: 0 0 4px; }
-  h2 { font-size: 1.1rem; border-bottom: 1px solid #8884; padding-bottom: 6px; margin-top: 36px; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #8882; }
-  ul { padding-left: 20px; }
-  li { margin: 4px 0; }
-  form, .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-  input, select, button { font: inherit; padding: 6px 10px; }
-  button { cursor: pointer; }
-  button:disabled { cursor: not-allowed; opacity: .5; }
-  .primary { background: var(--accent); color: #000; border: 0; border-radius: 999px; padding: 8px 20px; font-weight: 700; }
-  .warn { color: var(--bad); }
-  .danger { color: var(--bad); background: none; border: 1px solid var(--bad); border-radius: 4px; }
-  .muted { opacity: .65; font-weight: normal; }
-  #msg { position: sticky; top: 0; padding: 10px 14px; border-radius: 8px; background: Canvas; border: 1px solid #8886; white-space: pre-line; }
+  :root {
+    color-scheme: light dark;
+    --bg: #f5f3ee; --surface: #fff; --text: #1c1d1f; --muted: #6a6c70; --line: #e3e0d8; --field: #fff;
+    --primary: #0f5132; --primary-hover: #0b3f27; --on-primary: #fff;
+    --red: #b3001b; --gold: #f5c542;
+    --ok-bg: #e3f4ea; --ok: #136c3f; --info-bg: #fdf3d4; --info: #7a5300; --bad-bg: #fde6e6; --bad: #b42318;
+    --radius: 14px; --shadow: 0 1px 2px #0000000d, 0 4px 16px #0000000a;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101412; --surface: #191f1c; --text: #ecefed; --muted: #9aa49f; --line: #2a322e; --field: #111614;
+      --primary: #2f9e63; --primary-hover: #38b372; --on-primary: #04140b;
+      --ok-bg: #133524; --ok: #7fdca8; --info-bg: #3a2f10; --info: #f5d27a; --bad-bg: #3d1717; --bad: #ff9b93;
+      --shadow: 0 1px 2px #0006, 0 4px 16px #0004;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.45; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* Header: festive ribbon stripe, title + status, step tracker */
+  header { background: var(--surface); border-bottom: 1px solid var(--line); }
+  header::before { content: ""; display: block; height: 5px; background: linear-gradient(90deg, var(--red) 0 33%, var(--gold) 33% 66%, var(--primary) 66%); }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 18px 0 14px; }
+  h1 { margin: 0; font-size: 1.35rem; letter-spacing: -.01em; }
+  h1 small { font-weight: 500; color: var(--muted); font-size: .9rem; margin-left: 6px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: .8rem; font-weight: 600; background: var(--line); color: var(--text); white-space: nowrap; }
+  .pill.ok { background: var(--ok-bg); color: var(--ok); }
+  .pill.info { background: var(--info-bg); color: var(--info); }
+  .pill.bad { background: var(--bad-bg); color: var(--bad); }
+
+  .steps { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0 0 16px; overflow-x: auto; }
+  .steps li { flex: 1; min-width: 130px; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; color: var(--muted); font-size: .88rem; font-weight: 600; border: 1px solid transparent; }
+  .steps .n { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); font-size: .78rem; }
+  .steps .current { color: var(--text); border-color: var(--line); background: var(--bg); }
+  .steps .current .n { border-color: var(--primary); color: var(--primary); }
+  .steps .done .n { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .steps .attention .n { border-color: var(--bad); color: var(--bad); }
+
+  main { padding-top: 20px; padding-bottom: 48px; display: grid; gap: 20px; }
+  .banner { padding: 12px 16px; border-radius: 12px; background: var(--info-bg); color: var(--info); font-weight: 500; }
+  .grid { display: grid; gap: 20px; }
+  .grid > .card { display: flex; flex-direction: column; }
+  .grid > .card form { margin-top: auto; padding-top: 14px; }
+  @media (min-width: 900px) { .grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } }
+  .stack { display: grid; gap: 20px; }
+
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 20px 20px; min-width: 0; }
+  .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  h2 { margin: 0; font-size: 1.02rem; display: flex; align-items: center; gap: 8px; }
+  .count { font-size: .78rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--line); color: var(--muted); }
+  .count.ok { background: var(--ok-bg); color: var(--ok); }
+  .count.bad { background: var(--bad-bg); color: var(--bad); }
+  .hint { margin: 0; color: var(--muted); font-size: .85rem; }
+  .empty { color: var(--muted); font-size: .9rem; padding: 14px 0 4px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  th { text-align: left; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  td.email { color: var(--muted); overflow-wrap: anywhere; }
+  td.act { width: 1%; white-space: nowrap; text-align: right; }
+  .table-wrap { overflow-x: auto; margin: 0 -8px; padding: 0 8px; }
+
+  input, select, button { font: inherit; }
+  input, select { min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--field); color: var(--text); }
+  td select { width: 100%; padding: 6px 8px; }
+  :is(input, select, button, a):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  form.row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  form.row > input, form.row > select { flex: 1 1 140px; }
+
+  .btn { padding: 8px 16px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .btn:hover:not(:disabled) { border-color: var(--muted); }
+  .btn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .btn.primary:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
+  .btn.big { padding: 11px 22px; font-size: 1rem; }
+  .btn.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); background: none; }
+  .btn.danger:hover:not(:disabled) { background: var(--bad-bg); border-color: var(--bad); }
+  button:disabled, input:disabled, select:disabled { opacity: .5; cursor: not-allowed; }
+  .x { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 1.1rem; line-height: 1; cursor: pointer; }
+  .x:hover:not(:disabled) { background: var(--bad-bg); color: var(--bad); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+  .chip { display: inline-flex; align-items: center; gap: 2px; padding: 4px 4px 4px 12px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); font-size: .9rem; }
+  .chip .x { width: 24px; height: 24px; border-radius: 50%; font-size: 1rem; }
+
+  /* Draw mode: two-option segmented control */
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; padding: 3px; margin: 0; background: var(--bg); }
+  .seg label { position: relative; }
+  .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .seg span { display: block; padding: 6px 14px; border-radius: 7px; font-weight: 600; font-size: .9rem; color: var(--muted); }
+  .seg input:checked + span { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+  .seg input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 1px; }
+  .draw-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .summary { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 6px; }
+
+  .alert { margin: 14px 0 0; padding: 10px 14px 10px 36px; border-radius: 10px; background: var(--bad-bg); color: var(--bad); font-size: .9rem; position: relative; }
+  .alert::before { content: "⚠"; position: absolute; left: 13px; top: 9px; }
+  .alert ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+  .preview { color: var(--primary); font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .preview:hover { text-decoration: underline; }
+
+  .send { display: grid; gap: 18px; }
+  @media (min-width: 900px) { .send { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .danger-zone { border: 1px dashed color-mix(in srgb, var(--bad) 45%, transparent); border-radius: 12px; padding: 14px 16px; display: grid; gap: 10px; }
+  .danger-zone h3 { margin: 0; font-size: .85rem; color: var(--bad); text-transform: uppercase; letter-spacing: .05em; }
+
+  #toast { position: fixed; left: 50%; top: 16px; translate: -50% 0; cursor: pointer; max-width: min(560px, calc(100vw - 32px)); padding: 12px 18px; border-radius: 12px; background: var(--text); color: var(--bg); box-shadow: 0 8px 30px #0004; font-weight: 500; white-space: pre-line; z-index: 10; }
+  #toast.bad { background: #b42318; color: #fff; } /* fixed: the dark theme's --bad is a light pink */
+  #toast.ok { background: var(--primary); color: var(--on-primary); }
+
+  @media (max-width: 600px) {
+    .wrap { padding: 0 12px; }
+    .card { padding: 16px 14px; }
+    .participants td:nth-child(2) { display: none; }
+    .participants th:nth-child(2) { display: none; }
+    .participants td.name::after { content: attr(data-nick); display: block; color: var(--muted); font-size: .82rem; }
+    .steps li { min-width: 0; flex-direction: column; gap: 4px; padding: 6px 2px; font-size: .72rem; text-align: center; }
+    /* Each assignment becomes a small card: giver + preview, then the two pickers, then the status. */
+    .assign, .assign tbody { display: block; }
+    .assign thead { display: none; }
+    .assign tr { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; padding: 12px 0; }
+    .assign tr + tr { border-top: 1px solid var(--line); }
+    .assign td { padding: 0; border: 0; }
+    .assign td:first-child { font-weight: 700; }
+    .assign td:nth-child(5) { order: 1; }
+    .assign td:nth-child(n+2):nth-child(-n+4) { order: 2; grid-column: 1 / -1; }
+    .assign td:nth-child(2)::before { content: "Gives to"; }
+    .assign td:nth-child(3)::before { content: "Theme"; }
+    .assign td:nth-child(n+2):nth-child(-n+3)::before { display: block; margin-bottom: 3px; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  }
 </style>
 </head>
 <body>
-<h1>🎁 Gift Exchange</h1>
-<p id="status" class="muted">Loading…</p>
-<p id="msg" role="status" hidden></p>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <h1>🎁 Gift Exchange <small>Controller</small></h1>
+      <span id="status" class="pill">Loading…</span>
+    </div>
+    <ol class="steps" id="steps">
+      <li data-step="participants"><span class="n">1</span>Participants</li>
+      <li data-step="themes"><span class="n">2</span>Themes</li>
+      <li data-step="draw"><span class="n">3</span>Draw</li>
+      <li data-step="send"><span class="n">4</span>Send</li>
+    </ol>
+  </div>
+</header>
 
-<h2>Participants <span id="pcount" class="muted"></span></h2>
-<table>
-  <thead><tr><th>Name</th><th>Nickname</th><th>Email</th><th></th></tr></thead>
-  <tbody id="participants"></tbody>
-</table>
-<form id="add-participant" class="setup">
-  <input name="name" placeholder="Name" aria-label="Name" required>
-  <input name="nickname" placeholder="Nickname" aria-label="Nickname" required>
-  <input name="email" type="email" placeholder="Email" aria-label="Email" required>
-  <button>Add</button>
-</form>
+<main class="wrap">
+  <p id="locked" class="banner" hidden>Emails have been sent, so setup is locked. To change anything, reset the draw (links already sent will stop working).</p>
 
-<h2>Gift themes <span id="tcount" class="muted"></span></h2>
-<ul id="themes"></ul>
-<form id="add-theme" class="setup">
-  <input name="label" placeholder="e.g. Something red" aria-label="Theme" required>
-  <button>Add</button>
-</form>
+  <div class="grid">
+    <section class="card" aria-labelledby="h-participants">
+      <div class="card-head">
+        <h2 id="h-participants">Participants <span id="pcount" class="count">0</span></h2>
+        <p class="hint">The nickname is what their giver sees.</p>
+      </div>
+      <div class="table-wrap">
+        <table class="participants">
+          <thead><tr><th>Name</th><th>Nickname</th><th>Email</th><th><span class="sr">Remove</span></th></tr></thead>
+          <tbody id="participants"></tbody>
+        </table>
+      </div>
+      <p id="participants-empty" class="empty" hidden>No participants yet. Add the first one below.</p>
+      <form id="add-participant" class="row setup">
+        <input name="name" placeholder="Name" aria-label="Name" required>
+        <input name="nickname" placeholder="Nickname" aria-label="Nickname" required>
+        <input name="email" type="email" placeholder="Email" aria-label="Email" required>
+        <button class="btn primary">Add</button>
+      </form>
+    </section>
 
-<h2>Exclusions <span class="muted">· these two never draw each other</span></h2>
-<ul id="exclusions"></ul>
-<form id="add-exclusion" class="setup">
-  <select name="a" aria-label="First person"></select>
-  <select name="b" aria-label="Second person"></select>
-  <button>Add</button>
-</form>
+    <div class="stack">
+      <section class="card" aria-labelledby="h-themes">
+        <div class="card-head">
+          <h2 id="h-themes">Gift themes <span id="tcount" class="count">0</span></h2>
+          <p class="hint">One per participant.</p>
+        </div>
+        <ul id="themes" class="chips"></ul>
+        <p id="themes-empty" class="empty" hidden>No themes yet, e.g. "Something red".</p>
+        <form id="add-theme" class="row setup">
+          <input name="label" placeholder="e.g. Something red" aria-label="Theme" required>
+          <button class="btn primary">Add</button>
+        </form>
+      </section>
 
-<h2>Draw</h2>
-<form id="stage" class="setup">
-  <select name="mode" aria-label="Assignment type">
-    <option value="random">Random (no one draws themselves)</option>
-    <option value="cycle">Single cycle (one big loop)</option>
-  </select>
-  <button>Draw</button>
-</form>
-<ul id="warnings" class="warn"></ul>
-<table>
-  <thead><tr><th>Giver</th><th>Gives to</th><th>Theme</th><th>Status</th><th></th></tr></thead>
-  <tbody id="assignments"></tbody>
-</table>
+      <section class="card" aria-labelledby="h-exclusions">
+        <div class="card-head">
+          <h2 id="h-exclusions">Exclusions <span id="xcount" class="count">0</span></h2>
+          <p class="hint">These two never draw each other.</p>
+        </div>
+        <ul id="exclusions" class="chips"></ul>
+        <p id="exclusions-empty" class="empty" hidden>None, so anyone can draw anyone.</p>
+        <form id="add-exclusion" class="row setup">
+          <select name="a" aria-label="First person"></select>
+          <select name="b" aria-label="Second person"></select>
+          <button class="btn">Add</button>
+        </form>
+      </section>
+    </div>
+  </div>
 
-<h2>Send</h2>
-<div class="actions">
-  <button id="test-email">Send test email to me</button>
-  <button id="send" class="primary">Send to everyone</button>
-  <button id="reset">Reset draw</button>
-  <button id="wipe" class="danger">Delete all data</button>
-</div>
+  <section class="card" aria-labelledby="h-draw">
+    <div class="card-head">
+      <h2 id="h-draw">Draw</h2>
+      <p class="hint" id="mode-hint"></p>
+    </div>
+    <form id="stage" class="draw-bar setup">
+      <fieldset class="seg">
+        <legend class="sr">Assignment type</legend>
+        <label><input type="radio" name="mode" value="random" checked><span>Random</span></label>
+        <label><input type="radio" name="mode" value="cycle"><span>Single cycle</span></label>
+      </fieldset>
+      <button class="btn primary" id="draw-btn">Draw</button>
+    </form>
+    <div id="warnings" class="alert" role="alert" hidden><ul></ul></div>
+    <div id="draw-summary" class="summary"></div>
+    <div class="table-wrap">
+      <table class="assign">
+        <thead><tr><th>Giver</th><th>Gives to</th><th>Theme</th><th>Status</th><th><span class="sr">Preview</span></th></tr></thead>
+        <tbody id="assignments"></tbody>
+      </table>
+    </div>
+    <p id="assignments-empty" class="empty" hidden>Nothing drawn yet. Add participants and matching themes, then press Draw.</p>
+  </section>
+
+  <section class="card send" aria-labelledby="h-send">
+    <div>
+      <div class="card-head">
+        <h2 id="h-send">Send</h2>
+      </div>
+      <p class="hint" style="margin-bottom: 14px">Everyone gets an email with their own private reveal link. Send yourself a test first to check how it looks.</p>
+      <div class="actions">
+        <button id="send" class="btn primary big">Send to everyone</button>
+        <button id="test-email" class="btn">Send test email to me</button>
+      </div>
+    </div>
+    <div class="danger-zone">
+      <h3>Danger zone</h3>
+      <div class="actions">
+        <button id="reset" class="btn danger">Reset draw</button>
+        <button id="wipe" class="btn danger">Delete all data</button>
+      </div>
+      <p class="hint">Reset makes sent links stop working. Delete removes everything.</p>
+    </div>
+  </section>
+</main>
+
+<div id="toast" role="status" aria-live="polite" hidden></div>
 
 <script>
 const $ = (s) => document.querySelector(s);
@@ -85,14 +266,23 @@ const h = (tag, props = {}, ...kids) => {
   el.append(...kids);
   return el;
 };
-const show = (text) => { $('#msg').textContent = text; $('#msg').hidden = !text; };
+let toastTimer;
+// kind: '' (info), 'ok' (auto-hides), 'bad' (stays until the next message)
+const show = (text, kind = '') => {
+  clearTimeout(toastTimer);
+  $('#toast').textContent = text;
+  $('#toast').className = kind;
+  $('#toast').hidden = !text;
+  if (text && kind === 'ok') toastTimer = setTimeout(() => show(''), 4000);
+};
 let S;
 let busy = false;
 
 async function act(method, path, body) {
   if (busy) return null;
   busy = true;
-  show('Working…');
+  show('');
+  toastTimer = setTimeout(show, 300, 'Working…'); // only for slow requests, so quick edits don't flash a toast
   try {
     const res = await fetch(`/controller/api/${path}`, {
       method,
@@ -100,73 +290,137 @@ async function act(method, path, body) {
       body: body && JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
-    if (res.ok) { show(''); render(data); } else show(data.error);
+    if (res.ok) { show(''); render(data); } else show(data.error, 'bad');
     return { ok: res.ok, status: res.status, data };
   } catch {
-    show('Request failed. Your login may have expired: reload the page.');
+    show('Request failed. Your login may have expired: reload the page.', 'bad');
     return null;
   } finally {
     busy = false;
   }
 }
 
-const removeButton = (path) =>
-  h('button', { className: 'lockable', textContent: 'Remove', onclick: () => act('DELETE', path) });
+const removeButton = (path, label) =>
+  h('button', { className: 'x lockable', type: 'button', textContent: '×', title: `Remove ${label}`, ariaLabel: `Remove ${label}`, onclick: () => act('DELETE', path) });
 
-function picker(list, value, label, onchange) {
-  const sel = h('select', { className: 'lockable', onchange }, ...list.map((x) => h('option', { value: x.id, textContent: label(x) })));
+function picker(list, value, label, onchange, name) {
+  const sel = h('select', { className: 'lockable', onchange, ariaLabel: name },
+    ...list.map((x) => h('option', { value: x.id, textContent: label(x) })));
   sel.value = value;
   return sel;
+}
+
+function statusPill(a) {
+  if (a.sent_at && a.opened_at) return h('span', { className: 'pill ok', textContent: '✓ Opened' });
+  if (a.sent_at) return h('span', { className: 'pill info', textContent: '✉ Sent' });
+  if (a.send_error) return h('span', { className: 'pill bad', textContent: '✕ Failed', title: a.send_error });
+  return h('span', { className: 'pill', textContent: 'Not sent' });
 }
 
 function assignmentRow(a) {
   const update = (key) => (e) =>
     act('PUT', `assignments/${a.giver_id}`, { receiver_id: a.receiver_id, theme_id: a.theme_id, [key]: Number(e.target.value) });
-  const status = a.sent_at ? (a.opened_at ? '✅ Opened' : '📨 Sent') : a.send_error ? `❌ ${a.send_error}` : 'Not sent';
   return h('tr', {},
     h('td', { textContent: a.giver_name }),
-    h('td', {}, picker(S.participants, a.receiver_id, (p) => `${p.name} (${p.nickname})`, update('receiver_id'))),
-    h('td', {}, picker(S.themes, a.theme_id, (t) => t.label, update('theme_id'))),
-    h('td', { textContent: status }),
-    h('td', {}, h('a', { href: `/gift/${a.token}#preview`, target: '_blank', textContent: 'Preview' })));
+    h('td', {}, picker(S.participants, a.receiver_id, (p) => `${p.name} (${p.nickname})`, update('receiver_id'), `${a.giver_name} gives to`)),
+    h('td', {}, picker(S.themes, a.theme_id, (t) => t.label, update('theme_id'), `${a.giver_name}'s theme`)),
+    h('td', {}, statusPill(a), !a.sent_at && a.send_error ? h('div', { className: 'hint', textContent: a.send_error }) : ''),
+    h('td', { className: 'act' }, h('a', { className: 'preview', href: `/gift/${a.token}#preview`, target: '_blank', textContent: 'Preview ↗' })));
+}
+
+function renderSteps(s, sent) {
+  const people = s.participants.length;
+  const state = {
+    participants: people >= 2 ? 'done' : '',
+    themes: people >= 2 && s.themes.length === people ? 'done' : s.themes.length && s.themes.length !== people ? 'attention' : '',
+    draw: s.assignments.length ? (s.warnings.length ? 'attention' : 'done') : '',
+    send: s.assignments.length && sent === s.assignments.length ? 'done' : s.assignments.some((a) => a.send_error) ? 'attention' : '',
+  };
+  const current = ['participants', 'themes', 'draw', 'send'].find((k) => state[k] !== 'done') ?? 'send';
+  document.querySelectorAll('#steps li').forEach((li, i) => {
+    const k = li.dataset.step;
+    li.className = `${state[k]} ${k === current ? 'current' : ''}`.trim();
+    li.querySelector('.n').textContent = state[k] === 'done' ? '✓' : state[k] === 'attention' ? '!' : i + 1;
+  });
 }
 
 function render(s) {
   S = s;
   const name = new Map(s.participants.map((p) => [p.id, p.name]));
   const sent = s.assignments.filter((a) => a.sent_at).length;
-  $('#status').textContent = s.locked
-    ? `Sent ${sent} of ${s.assignments.length}. Setup is locked until you reset the draw.`
-    : s.assignments.length ? 'Draw is staged but not sent yet.' : 'Setting up.';
+  const opened = s.assignments.filter((a) => a.opened_at).length;
+  const failed = s.assignments.filter((a) => !a.sent_at && a.send_error).length;
 
-  $('#pcount').textContent = `(${s.participants.length})`;
-  $('#participants').replaceChildren(...s.participants.map((p) => h('tr', {},
-    h('td', { textContent: p.name }), h('td', { textContent: p.nickname }), h('td', { textContent: p.email }),
-    h('td', {}, removeButton(`participants/${p.id}`)))));
+  const status = $('#status');
+  if (s.locked) Object.assign(status, { className: sent === s.assignments.length ? 'pill ok' : 'pill bad', textContent: `Sent ${sent} of ${s.assignments.length}` });
+  else if (s.assignments.length) Object.assign(status, { className: 'pill info', textContent: 'Draw staged, not sent' });
+  else Object.assign(status, { className: 'pill', textContent: 'Setting up' });
+  $('#locked').hidden = !s.locked;
+  renderSteps(s, sent);
 
-  $('#tcount').textContent = `(${s.themes.length} of ${s.participants.length} needed)`;
-  $('#themes').replaceChildren(...s.themes.map((t) => h('li', {}, `${t.label} `, removeButton(`themes/${t.id}`))));
+  $('#pcount').textContent = s.participants.length;
+  $('#participants').replaceChildren(...s.participants.map((p) => {
+    const cell = h('td', { className: 'name', textContent: p.name });
+    cell.dataset.nick = p.nickname; // shown under the name on phones, where the nickname column is hidden
+    return h('tr', {}, cell,
+      h('td', { textContent: p.nickname }),
+      h('td', { className: 'email', textContent: p.email }),
+      h('td', { className: 'act' }, removeButton(`participants/${p.id}`, p.name)));
+  }));
+  $('#participants-empty').hidden = s.participants.length > 0;
+  $('#participants').closest('.table-wrap').hidden = !s.participants.length;
 
-  $('#exclusions').replaceChildren(...s.exclusions.map((e) =>
-    h('li', {}, `${name.get(e.a)} ↔ ${name.get(e.b)} `, removeButton(`exclusions/${e.a}/${e.b}`))));
+  const themesOk = s.themes.length === s.participants.length && s.themes.length > 0;
+  Object.assign($('#tcount'), { textContent: `${s.themes.length} / ${s.participants.length}`, className: `count ${s.themes.length ? (themesOk ? 'ok' : 'bad') : ''}` });
+  $('#themes').replaceChildren(...s.themes.map((t) => h('li', { className: 'chip' }, t.label, removeButton(`themes/${t.id}`, t.label))));
+  $('#themes-empty').hidden = s.themes.length > 0;
+
+  $('#xcount').textContent = s.exclusions.length;
+  $('#exclusions').replaceChildren(...s.exclusions.map((e) => {
+    const label = `${name.get(e.a)} ↔ ${name.get(e.b)}`;
+    return h('li', { className: 'chip' }, label, removeButton(`exclusions/${e.a}/${e.b}`, label));
+  }));
+  $('#exclusions-empty').hidden = s.exclusions.length > 0;
   for (const field of ['a', 'b']) {
     $(`#add-exclusion [name=${field}]`).replaceChildren(...s.participants.map((p) => h('option', { value: p.id, textContent: p.name })));
   }
+  $('#add-exclusion [name=b]').selectedIndex = Math.min(1, s.participants.length - 1); // not the same person as the first picker
 
-  $('#warnings').replaceChildren(...s.warnings.map((w) => h('li', { textContent: `⚠ ${w}` })));
+  $('#warnings').hidden = !s.warnings.length;
+  $('#warnings ul').replaceChildren(...s.warnings.map((w) => h('li', { textContent: w })));
+  $('#draw-summary').replaceChildren(...(s.assignments.length ? [
+    h('span', { className: 'pill', textContent: `${s.assignments.length} assignments` }),
+    h('span', { className: 'pill info', textContent: `${sent} sent` }),
+    h('span', { className: 'pill ok', textContent: `${opened} opened` }),
+    ...(failed ? [h('span', { className: 'pill bad', textContent: `${failed} failed` })] : []),
+  ] : []));
   $('#assignments').replaceChildren(...s.assignments.map(assignmentRow));
+  $('#assignments-empty').hidden = s.assignments.length > 0;
+  $('#assignments').closest('.table-wrap').hidden = !s.assignments.length;
+  $('#draw-btn').textContent = s.assignments.length ? 'Draw again' : 'Draw';
 
   for (const el of document.querySelectorAll('.setup :is(input, select, button), .lockable')) el.disabled = s.locked;
   $('#send').disabled = !s.assignments.length || sent === s.assignments.length;
-  $('#send').textContent = s.locked ? 'Retry unsent' : 'Send to everyone';
+  const unsent = s.assignments.length - sent;
+  $('#send').textContent = !s.locked ? 'Send to everyone' : unsent ? `Retry ${unsent} unsent` : 'All sent ✓';
 }
+
+$('#toast').onclick = () => show(''); // errors stay until dismissed or the next action
+
+const MODE_HINTS = {
+  random: 'Nobody draws themselves. May form several small loops.',
+  cycle: 'One big loop through everyone: A → B → C → … → A.',
+};
+const updateModeHint = () => { $('#mode-hint').textContent = MODE_HINTS[new FormData($('#stage')).get('mode')]; };
+$('#stage').addEventListener('change', updateModeHint);
+updateModeHint();
 
 function onSubmit(id, path, { clear = true, before } = {}) {
   $(id).addEventListener('submit', async (e) => {
     e.preventDefault();
     if (before && !before()) return;
     const r = await act('POST', path, Object.fromEntries(new FormData(e.target)));
-    if (r?.ok && clear) e.target.reset();
+    if (r?.ok && clear) { e.target.reset(); e.target.querySelector('input')?.focus(); }
   });
 }
 onSubmit('#add-participant', 'participants');
@@ -179,7 +433,7 @@ onSubmit('#stage', 'stage', {
 
 $('#test-email').onclick = async () => {
   const r = await act('POST', 'test-email');
-  if (r?.ok) show('Test email sent to your Gmail inbox. It links to a demo reveal.');
+  if (r?.ok) show('Test email sent to your Gmail inbox. It links to a demo reveal.', 'ok');
 };
 
 $('#send').onclick = async () => {
@@ -192,7 +446,8 @@ $('#send').onclick = async () => {
   }
   if (r?.ok) {
     const failed = r.data.assignments.filter((a) => !a.sent_at).length;
-    show(failed ? `${failed} email(s) failed. Check the status column, then press "Retry unsent".` : 'All emails sent 🎉');
+    if (failed) show(`${failed} email(s) failed. Check the status column, then press "Retry unsent".`, 'bad');
+    else show('All emails sent 🎉', 'ok');
   }
 };
 
