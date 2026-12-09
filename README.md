@@ -2,10 +2,12 @@
 
 A small gift exchange (Secret Santa) app that runs entirely on Cloudflare.
 
-An admin lists the participants and a set of gift themes ("something red", "something small", …) and draws who gives to whom. Then they email everyone a private link. Each link opens a Spotify Wrapped–style reveal of the giver's theme and the nickname of the person they're buying for.
+An admin lists the participants and a set of gift themes ("something red", "something small", …) and draws who gives to whom. Then they email everyone a private link. Each link opens a full-screen, story-style Christmas reveal: a wrapped present that unwraps into the giver's theme, then the nickname of the person they're buying for.
 
-- **Controller** (`/controller`): admin-only, behind Cloudflare Access. Manage participants, themes and exclusions, draw and adjust assignments, then send.
-- **Gift page** (`/gift/<token>`): one unguessable link per participant. It works on every visit.
+- **Controller** (`/controller`): an admin-only dashboard behind Cloudflare Access. Manage participants, themes and exclusions, draw (random or one big loop), adjust assignments, then send and track who has opened their reveal.
+- **Gift page** (`/gift/<token>`): one unguessable link per participant. It works on every visit, on phones, tablets and desktops.
+
+**Setting it up?** Follow [docs/setup.md](docs/setup.md). It goes from zero to a deployed app in 8 steps, with a checklist and troubleshooting.
 
 ## Stack
 
@@ -22,7 +24,7 @@ The only dependency is `wrangler` (dev).
 
 ## Quick start (local)
 
-Requires Node 20+.
+Requires Node 20.6+.
 
 ```sh
 npm install
@@ -35,8 +37,15 @@ Open <http://localhost:8787/controller>. To try the reveal without any data, ope
 Sending email locally needs real `GMAIL_USER` and `GMAIL_APP_PASSWORD` values in `.dev.vars`.
 
 ```sh
-npm test   # draw algorithm, rule checks and SMTP client, against a fake server
+npm test
 ```
+
+The self-check covers:
+
+- the draw: random and single cycle, with exclusions;
+- the rule checks behind the warnings;
+- the SMTP client, against a scripted fake server;
+- the Access login check, with real signed tokens: valid, wrong audience, wrong issuer, expired, foreign key, `alg: none`, tampered claims and key rotation.
 
 ## Documentation
 

@@ -11,12 +11,31 @@ All notable changes to this project are documented here. The format follows [Kee
 - The first slide is now a wrapped present instead of a Wrapped-style intro:
   - red polka-dot wrapping paper with falling snow;
   - a gold ribbon that ties itself across the screen, with a bow that pops in and shakes every few seconds;
-  - a swinging gift tag reading "To: *name* 🎄 / Your gift exchange mission is here.".
-- The hint reads "Tap to unwrap" on touch devices and "Click or press → to unwrap" with a mouse.
+  - a gift tag hanging from the ribbon on red-and-white twine, centred on screen. It settles in with a damped swing, then keeps swaying from the knot.
+- The intro no longer auto-advances. It waits for a tap, a click or the → key.
+- Each reveal is split into a build-up slide and the reveal itself: "Your gift has to be…" (3 s), then the theme (5 s); "…and it's going to…" (3 s), then the nickname (5 s). Durations are set per slide with `data-dur`; `0` waits for a tap.
+- Every slide is Christmas-themed, matching the intro:
+  - build-up slides are a night sky (evergreen, then deep red) with twinkling string lights and animated gold dots;
+  - the theme is revealed on green tartan paper and the nickname on red striped paper, in cream lettering with gold labels;
+  - the finale is an evergreen night with string lights, and the summary is a cream gift card with a gold ribbon edge;
+  - confetti and the Replay button use the same red, green, gold and cream palette, and snow falls on every slide.
 - The demo reveal (`/gift/demo`) is addressed to "You".
+- The controller is laid out as a dashboard:
+  - a header with a status badge and a Participants → Themes → Draw → Send step tracker, with ✓ for done steps and ! for steps that need attention;
+  - cards for each section, with participants beside themes and exclusions on wide screens;
+  - themes and exclusions as removable chips;
+  - a Random / Single cycle switch with a one-line explanation;
+  - colored status badges and sent / opened / failed totals for the draw;
+  - Reset and Delete in a separate danger zone;
+  - messages as a dismissible toast at the top of the screen;
+  - empty states, light and dark themes, and phone layouts where each assignment stacks into its own card.
+- The second exclusion picker defaults to a different person than the first.
+- The invitation email matches the reveal: red and gold instead of purple and green, with an "Unwrap my assignment" button.
+- The setup guide is a step-by-step walkthrough. It adds a prerequisites checklist, a post-deploy checklist with a rehearsal run, and a troubleshooting table. Secrets are now set after the first deploy, so `wrangler secret put` always finds the Worker.
 
 ### Added
 
+- `npm test` now also checks the Cloudflare Access login with real RS256-signed tokens: a valid token is accepted, and the wrong audience, wrong issuer, an expired token, a foreign key, `alg: none` and tampered claims are rejected. An unknown key id triggers one key refetch.
 - Scheming finale: a big wobbling 😏 rubbing its hands (🫱🫲) next to the summary card, over endless falling snow. Snow is hidden when reduced motion is on.
 - Custom finale images: drop images into `public/img/schemers/` (PNG, GIF, WebP, JPG or SVG). One is picked at random per page load and replaces the emoji, framed as a wobbling sticker. Next, Replay and the arrow keys keep the same image; only a refresh reshuffles. `scripts/schemers.mjs` lists the folder at dev and deploy time. With an empty folder, the page falls back to the emoji.
 
@@ -24,6 +43,9 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Long nicknames no longer break in the middle of a word on the letter-by-letter slide.
 - The gift tag no longer jumps when its entrance animation hands off to the looping swing. The swing now starts from the tag's resting angle and moves through the centre without pausing.
+- Pressing Tab no longer outlines most of the screen. The full-screen tap areas now show a small ‹ or › button at the screen edge when focused with the keyboard.
+- That ‹ / › button no longer pops up over the content on phones. Tapping or clicking the screen drops focus from the tap areas, so it only appears when you actually navigate with the keyboard.
+- Error messages in the controller are readable in dark mode. They were white text on light pink.
 
 ## [0.1.0] - 2026-12-10
 

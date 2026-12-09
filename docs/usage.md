@@ -2,19 +2,21 @@
 
 Everything happens on one page: `https://<your-host>/controller`.
 
+The header shows where you are. The status badge says *Setting up*, *Draw staged, not sent* or *Sent x of n*. Below it, the step tracker (Participants → Themes → Draw → Send) highlights the next step. A step gets a ✓ when it's done, or a **!** when it needs attention, such as a theme count that doesn't match, warnings in the draw or a failed email. Messages and errors pop up at the top of the screen. Click one to dismiss it.
+
 ## 1. Participants
 
 Add each person with:
 
-- **Name**: shown in the controller, and in the greeting of their own email and reveal ("Hey Ana 👋").
+- **Name**: shown in the controller and in the greeting of their own email ("Hi Ana! 🎄"). Their giver never sees it.
 - **Nickname**: what their giver sees. This is the only identity the reveal shows.
 - **Email**: where their link is sent. Each email can appear only once.
 
-To fix a typo, remove the person and add them again.
+To fix a typo, remove the person with **×** and add them again.
 
 ## 2. Gift themes
 
-Add exactly as many themes as there are participants. The counter shows "*x* of *n* needed". Each giver gets one theme at random, and each theme is used once.
+Add exactly as many themes as there are participants. The counter shows "*x* / *n*": green when it matches, red when it doesn't. Each giver gets one theme at random, and each theme is used once.
 
 ## 3. Exclusions (optional)
 
@@ -22,7 +24,7 @@ Pick two people who should never draw each other, such as a couple or housemates
 
 ## 4. Draw
 
-Choose the assignment type and click **Draw**:
+Pick the assignment type with the **Random / Single cycle** switch and click **Draw**:
 
 | Type | What you get |
 |---|---|
@@ -44,16 +46,16 @@ Changing participants, themes or exclusions discards the staged draw, so you mus
 1. **Send test email to me** sends one sample to your Gmail address. It links to a demo reveal, so you can check how it looks and that it doesn't land in spam.
 2. **Send to everyone** emails each person their own link, after you confirm.
 
-The *Status* column shows:
+Totals (sent, opened, failed) appear above the assignments, and the *Status* column shows:
 
 | Status | Meaning |
 |---|---|
 | Not sent | Not sent yet |
-| 📨 Sent | Email accepted by Gmail |
-| ✅ Opened | The participant watched their reveal to the end |
-| ❌ *error* | Gmail rejected it. The error says why, such as a mistyped address |
+| ✉ Sent | Email accepted by Gmail |
+| ✓ Opened | The participant watched their reveal to the end |
+| ✕ Failed | Gmail rejected it. The error under the badge says why, such as a mistyped address |
 
-If any emails failed, the button changes to **Retry unsent**. It only sends to people who haven't been sent an email yet. Nobody gets a duplicate.
+If any emails failed, the button changes to **Retry *n* unsent**. It only sends to people who haven't been sent an email yet. Nobody gets a duplicate.
 
 "Opened" is set when the reveal reaches its last slide, not when the email or link is first loaded. Mail scanners and link previews therefore don't trigger it.
 
@@ -63,7 +65,7 @@ Once any email is sent, setup is **locked**. You can't edit participants, themes
 
 To change something after sending, such as someone dropping out:
 
-1. Click **Reset draw**. This deletes all assignments, and **every link already sent stops working**.
+1. Click **Reset draw**, in the *Danger zone* next to the send buttons. This deletes all assignments, and **every link already sent stops working**.
 2. Make your changes, then draw and send again. Everyone gets a new link.
 
 ## Custom finale images
