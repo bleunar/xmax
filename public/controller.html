@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gift Exchange · Controller</title>
+<style>
+  :root { color-scheme: light dark; --accent: #1ed760; --bad: #e5484d; font-family: system-ui, sans-serif; }
+  body { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; line-height: 1.4; }
+  h1 { margin: 0 0 4px; }
+  h2 { font-size: 1.1rem; border-bottom: 1px solid #8884; padding-bottom: 6px; margin-top: 36px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #8882; }
+  ul { padding-left: 20px; }
+  li { margin: 4px 0; }
+  form, .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  input, select, button { font: inherit; padding: 6px 10px; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; opacity: .5; }
+  .primary { background: var(--accent); color: #000; border: 0; border-radius: 999px; padding: 8px 20px; font-weight: 700; }
+  .danger, .warn { color: var(--bad); }
+  .muted { opacity: .65; font-weight: normal; }
+  #msg { position: sticky; top: 0; padding: 10px 14px; border-radius: 8px; background: Canvas; border: 1px solid #8886; white-space: pre-line; }
+</style>
+</head>
+<body>
+<h1>🎁 Gift Exchange</h1>
+<p id="status" class="muted">Loading…</p>
+<p id="msg" role="status" hidden></p>
+
+<h2>Participants <span id="pcount" class="muted"></span></h2>
+<table>
+  <thead><tr><th>Name</th><th>Nickname</th><th>Email</th><th></th></tr></thead>
+  <tbody id="participants"></tbody>
+</table>
+<form id="add-participant" class="setup">
+  <input name="name" placeholder="Name" aria-label="Name" required>
+  <input name="nickname" placeholder="Nickname" aria-label="Nickname" required>
+  <input name="email" type="email" placeholder="Email" aria-label="Email" required>
+  <button>Add</button>
+</form>
+
+<h2>Gift themes <span id="tcount" class="muted"></span></h2>
+<ul id="themes"></ul>
+<form id="add-theme" class="setup">
+  <input name="label" placeholder="e.g. Something red" aria-label="Theme" required>
+  <button>Add</button>
+</form>
+
+<h2>Exclusions <span class="muted">· these two never draw each other</span></h2>
+<ul id="exclusions"></ul>
+<form id="add-exclusion" class="setup">
+  <select name="a" aria-label="First person"></select>
+  <select name="b" aria-label="Second person"></select>
+  <button>Add</button>
+</form>
+
+<h2>Draw</h2>
+<form id="stage" class="setup">
+  <select name="mode" aria-label="Assignment type">
+    <option value="random">Random (no one draws themselves)</option>
+    <option value="cycle">Single cycle (one big loop)</option>
+  </select>
+  <button>Draw</button>
+</form>
+<ul id="warnings" class="warn"></ul>
+<table>
+  <thead><tr><th>Giver</th><th>Gives to</th><th>Theme</th><th>Status</th><th></th></tr></thead>
+  <tbody id="assignments"></tbody>
+</table>
+
+<h2>Send</h2>
+<div class="actions">
+  <button id="test-email">Send test email to me</button>
+  <button id="send" class="primary">Send to everyone</button>
+  <button id="reset">Reset draw</button>
+  <button id="wipe" class="danger">Delete all data</button>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const h = (tag, props = {}, ...kids) => {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...kids);
+  return el;
+};
+const show = (text) => { $('#msg').textContent = text; $('#msg').hidden = !text; };
+let S;
+let busy = false;
+
+async function act(method, path, body) {
+  if (busy) return null;
+  busy = true;
+  show('Working…');
+  try {
+    const res = await fetch(`/controller/api/${path}`, {
+      method,
+      headers: { 'content-type': 'application/json' },
+      body: body && JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+    if (res.ok) { show(''); render(data); } else show(data.error);
+    return { ok: res.ok, status: res.status, data };
+  } catch {
+    show('Request failed. Your login may have expired: reload the page.');
+    return null;
+  } finally {
+    busy = false;
+  }
+}
+
+const removeButton = (path) =>
+  h('button', { className: 'lockable', textContent: 'Remove', onclick: () => act('DELETE', path) });
+
+function picker(list, value, label, onchange) {
+  const sel = h('select', { className: 'lockable', onchange }, ...list.map((x) => h('option', { value: x.id, textContent: label(x) })));
+  sel.value = value;
+  return sel;
+}
+
+function assignmentRow(a) {
+  const update = (key) => (e) =>
+    act('PUT', `assignments/${a.giver_id}`, { receiver_id: a.receiver_id, theme_id: a.theme_id, [key]: Number(e.target.value) });
+  const status = a.sent_at ? (a.opened_at ? '✅ Opened' : '📨 Sent') : a.send_error ? `❌ ${a.send_error}` : 'Not sent';
+  return h('tr', {},
+    h('td', { textContent: a.giver_name }),
+    h('td', {}, picker(S.participants, a.receiver_id, (p) => `${p.name} (${p.nickname})`, update('receiver_id'))),
+    h('td', {}, picker(S.themes, a.theme_id, (t) => t.label, update('theme_id'))),
+    h('td', { textContent: status }),
+    h('td', {}, h('a', { href: `/gift/${a.token}#preview`, target: '_blank', textContent: 'Preview' })));
+}
+
+function render(s) {
+  S = s;
+  const name = new Map(s.participants.map((p) => [p.id, p.name]));
+  const sent = s.assignments.filter((a) => a.sent_at).length;
+  $('#status').textContent = s.locked
+    ? `Sent ${sent} of ${s.assignments.length}. Setup is locked until you reset the draw.`
+    : s.assignments.length ? 'Draw is staged but not sent yet.' : 'Setting up.';
+
+  $('#pcount').textContent = `(${s.participants.length})`;
+  $('#participants').replaceChildren(...s.participants.map((p) => h('tr', {},
+    h('td', { textContent: p.name }), h('td', { textContent: p.nickname }), h('td', { textContent: p.email }),
+    h('td', {}, removeButton(`participants/${p.id}`)))));
+
+  $('#tcount').textContent = `(${s.themes.length} of ${s.participants.length} needed)`;
+  $('#themes').replaceChildren(...s.themes.map((t) => h('li', {}, `${t.label} `, removeButton(`themes/${t.id}`))));
+
+  $('#exclusions').replaceChildren(...s.exclusions.map((e) =>
+    h('li', {}, `${name.get(e.a)} ↔ ${name.get(e.b)} `, removeButton(`exclusions/${e.a}/${e.b}`))));
+  for (const field of ['a', 'b']) {
+    $(`#add-exclusion [name=${field}]`).replaceChildren(...s.participants.map((p) => h('option', { value: p.id, textContent: p.name })));
+  }
+
+  $('#warnings').replaceChildren(...s.warnings.map((w) => h('li', { textContent: `⚠ ${w}` })));
+  $('#assignments').replaceChildren(...s.assignments.map(assignmentRow));
+
+  for (const el of document.querySelectorAll('.setup :is(input, select, button), .lockable')) el.disabled = s.locked;
+  $('#send').disabled = !s.assignments.length || sent === s.assignments.length;
+  $('#send').textContent = s.locked ? 'Retry unsent' : 'Send to everyone';
+}
+
+function onSubmit(id, path, { clear = true, before } = {}) {
+  $(id).addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (before && !before()) return;
+    const r = await act('POST', path, Object.fromEntries(new FormData(e.target)));
+    if (r?.ok && clear) e.target.reset();
+  });
+}
+onSubmit('#add-participant', 'participants');
+onSubmit('#add-theme', 'themes');
+onSubmit('#add-exclusion', 'exclusions', { clear: false });
+onSubmit('#stage', 'stage', {
+  clear: false,
+  before: () => !S.assignments.length || confirm('Draw again? The current draw and any manual changes are replaced.'),
+});
+
+$('#test-email').onclick = async () => {
+  const r = await act('POST', 'test-email');
+  if (r?.ok) show('Test email sent to your Gmail inbox. It links to a demo reveal.');
+};
+
+$('#send').onclick = async () => {
+  const n = S.assignments.filter((a) => !a.sent_at).length;
+  if (!confirm(`Send ${n} email(s) now? Setup locks once anything is sent.`)) return;
+  let r = await act('POST', 'send');
+  if (r?.status === 409 && r.data.warnings &&
+      confirm(`The draw has problems:\n\n${r.data.warnings.join('\n')}\n\nSend anyway?`)) {
+    r = await act('POST', 'send', { force: true });
+  }
+  if (r?.ok) {
+    const failed = r.data.assignments.filter((a) => !a.sent_at).length;
+    show(failed ? `${failed} email(s) failed. Check the status column, then press "Retry unsent".` : 'All emails sent 🎉');
+  }
+};
+
+$('#reset').onclick = () =>
+  confirm('Reset the draw? Links already sent stop working, and you will need to draw and send again.') && act('POST', 'reset');
+
+$('#wipe').onclick = () =>
+  confirm('Delete ALL participants, themes, exclusions and assignments? This cannot be undone.') && act('POST', 'wipe');
+
+act('GET', 'state');
+</script>
+</body>
+</html>
