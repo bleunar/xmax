@@ -53,6 +53,8 @@ src/assign.js         Draw algorithm (random / single cycle) and rule checks
 src/smtp.js           Minimal SMTP client (implicit TLS) and MIME builder
 public/controller.html  Admin UI
 public/gift.html      Reveal page
+public/img/schemers/  Drop your own finale images here (random pick per reveal)
+scripts/schemers.mjs  Lists that folder at dev/deploy time
 migrations/           D1 schema
 test.js               Self-check: node test.js
 ```

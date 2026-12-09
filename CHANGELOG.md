@@ -12,7 +12,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
-- Scheming finale: a wobbling 😏 rubbing its hands (🫱🫲), with 😈🤭😼🫢🤫 drifting up like live reactions. Hidden when reduced motion is on.
+- Scheming finale: a big wobbling 😏 rubbing its hands (🫱🫲) next to the summary card, over endless falling snow. Snow is hidden when reduced motion is on.
+- Custom finale images: drop images into `public/img/schemers/` (PNG, GIF, WebP, JPG or SVG). Each time the finale shows, one is picked at random and replaces the emoji, framed as a wobbling sticker. `scripts/schemers.mjs` lists the folder at dev and deploy time. With an empty folder, the page falls back to the emoji.
 
 ### Fixed
 

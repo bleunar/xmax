@@ -63,7 +63,7 @@ In the Cloudflare dashboard, go to **Workers & Pages → xchange → Settings �
 
 - **Production branch**: `main`
 - **Build command**: leave empty
-- **Deploy command**: `npm run deploy`. This applies any new migrations before deploying.
+- **Deploy command**: `npm run deploy`. This lists the custom finale images in `public/img/schemers/` and applies any new migrations before deploying. With plain `npx wrangler deploy`, the reveal falls back to the emoji finale.
 
 Every push to `main` then deploys. Secrets set in step 3 persist across deploys.
 

@@ -74,6 +74,12 @@ The event state is derived, not stored:
 - Messages are `multipart/alternative` (plain text and simple inline-styled HTML), with UTF-8 bodies in base64 and an RFC 2047 encoded subject. Because of base64, no line can start with `.`, so no dot-stuffing is needed.
 - The email contains only the link, not the theme or the person. The reveal happens on the page.
 
+## Gift page finale images
+
+Static assets can't be listed at runtime. Instead, `scripts/schemers.mjs` runs before `dev` and `deploy` and writes `public/img/schemers/index.json`, a JSON array of filenames. That file is gitignored and regenerated on every deploy.
+
+The gift page fetches the list, preloads the images, and picks one at random each time the finale slide is shown. A missing or empty list keeps the emoji version.
+
 ## Security
 
 - **Admin**: Cloudflare Access at the edge. The Worker also verifies the Access JWT (RS256 signature against the team's published keys, plus audience, issuer and expiry). A misconfigured Access policy therefore fails closed, returning 403 for every API call. `workers_dev` and preview URLs are off, so the custom domain is the only way in.

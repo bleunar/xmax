@@ -66,6 +66,19 @@ To change something after sending, such as someone dropping out:
 1. Click **Reset draw**. This deletes all assignments, and **every link already sent stops working**.
 2. Make your changes, then draw and send again. Everyone gets a new link.
 
+## Custom finale images
+
+The last slide of the reveal shows a scheming face next to the summary card. By default it's the 😏 emoji. To use your own pictures:
+
+1. Put image files in `public/img/schemers/`. Any name works. Allowed formats are PNG, GIF (animated is fine), WebP, JPG and SVG.
+2. Commit and push. The deploy (`npm run deploy`) lists the folder, and each time the finale shows, one image is picked at random.
+
+Notes:
+
+- Images are framed as a white rounded sticker, so they look intentional whether or not the background is transparent. Square images around 256–512 px look best.
+- To check locally, run `npm run dev` again after adding files. The folder is listed only at startup.
+- Only use images you have the right to publish. Many "scheming emoticon" pictures online are paid stock art.
+
 ## 7. Cleaning up
 
 **Delete all data** removes all participants, emails, themes, exclusions and assignments. Use it once the exchange is over. It cannot be undone.

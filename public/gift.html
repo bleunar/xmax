@@ -60,6 +60,12 @@
   .hands { position: absolute; left: 50%; bottom: -.14em; translate: -50% 0; display: flex; font-size: .48em; }
   .hands span { display: inline-block; animation: rub .26s ease-in-out infinite alternate; }
   .hands span + span { margin-left: -.3em; animation-direction: alternate-reverse; }
+  /* Dropped-in images (public/img/schemers/) replace the emoji. Shown as stickers so images
+     with or without a transparent background both look intentional on the dark slide. */
+  .schemer .sticker { display: none; }
+  .schemer.has-img .sticker { display: block; animation: scheme 2.4s ease-in-out infinite; }
+  .schemer.has-img .face, .schemer.has-img .hands { display: none; }
+  .sticker { width: 1.5em; height: 1.5em; object-fit: contain; background: #fff; border-radius: .16em; padding: .05em; box-shadow: 0 .04em .14em #000a; }
 
   .card { width: 100%; border-radius: clamp(16px, 2.4vh, 28px); padding: clamp(20px, 3.6vh, 40px) clamp(20px, 3vw, 40px); background: linear-gradient(135deg, var(--pink), var(--orange) 50%, var(--lime)); color: var(--ink); text-align: left; display: grid; gap: clamp(12px, 2.4vh, 24px); box-shadow: 0 20px 60px #0008; }
   .card small { display: block; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; font-size: clamp(.7rem, 1.6vh, .95rem); opacity: .75; }
@@ -72,8 +78,8 @@
   .zone:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }
   .replay { font: inherit; font-weight: 700; font-size: clamp(1rem, 2vh, 1.25rem); padding: .75em 1.6em; border-radius: 999px; border: 0; background: #fff; color: #000; cursor: pointer; }
 
-  .floaters, .confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-  .floaters span { position: absolute; bottom: -1.5em; font-size: var(--s); opacity: 0; animation: float var(--t) linear var(--d) infinite; }
+  .snow, .confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .snow i { position: absolute; top: -10px; width: var(--s); height: var(--s); border-radius: 50%; background: #fff; opacity: var(--o); filter: blur(var(--b)); animation: snow var(--t) linear var(--d) infinite; }
   .confetti { z-index: 1; }
   .confetti i { position: absolute; top: -20px; width: 8px; height: 14px; animation: fall linear forwards; }
 
@@ -86,16 +92,16 @@
   @keyframes fall { to { translate: var(--x) 110vh; rotate: var(--r); } }
   @keyframes scheme { 0%, 100% { rotate: -8deg; scale: 1; } 40%, 60% { rotate: 7deg; scale: 1.05; } }
   @keyframes rub { from { translate: 0 -.1em; rotate: -10deg; } to { translate: 0 .1em; rotate: 10deg; } }
-  @keyframes float {
-    0% { translate: 0 0; opacity: 0; }
-    10%, 85% { opacity: .85; }
-    50% { translate: var(--sway) -55vh; }
-    100% { translate: 0 -115vh; opacity: 0; }
+  @keyframes snow {
+    25% { translate: var(--sway) 27vh; }
+    50% { translate: calc(var(--sway) * -1) 54vh; }
+    75% { translate: var(--sway) 81vh; }
+    100% { translate: 0 108vh; }
   }
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
-    .confetti, .floaters { display: none; }
+    .confetti, .snow { display: none; }
   }
 </style>
 </head>
@@ -121,11 +127,12 @@
   </section>
 
   <section class="slide s4">
-    <div class="floaters" aria-hidden="true"></div>
+    <div class="snow" aria-hidden="true"></div>
     <div class="end">
       <div class="schemer pop" aria-hidden="true">
         <span class="face">😏</span>
         <span class="hands"><span>🫱</span><span>🫲</span></span>
+        <img class="sticker" alt="">
       </div>
       <div class="summary">
         <div class="card pop" style="--d: .25s">
@@ -194,16 +201,34 @@ function confetti() {
   }));
 }
 
-// Scheming faces drifting up like live reactions. Negative delays start them mid-flight.
-function floaters() {
-  const box = document.querySelector('.floaters');
+// Images dropped into public/img/schemers/ (listed by scripts/schemers.mjs). Empty means emoji.
+let schemers = [];
+fetch('/img/schemers/index.json')
+  .then((r) => (r.ok ? r.json() : []))
+  .then((files) => {
+    schemers = files.map((f) => `/img/schemers/${encodeURIComponent(f)}`);
+    for (const src of schemers) new Image().src = src; // preload, so the finale appears instantly
+  })
+  .catch(() => {});
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
+// A random schemer each time the finale is shown.
+function schemer() {
+  const box = document.querySelector('.schemer');
+  box.classList.toggle('has-img', schemers.length > 0);
+  if (schemers.length) box.querySelector('.sticker').src = pick(schemers);
+}
+
+// Endless snowfall. Bigger flakes are blurrier and fall faster, for depth. Negative delays start them mid-fall.
+function snow() {
+  const box = document.querySelector('.snow');
   if (box.childElementCount) return;
-  const faces = ['😏', '😈', '🤭', '😼', '🫢', '🤫'];
-  box.replaceChildren(...Array.from({ length: 18 }, (_, n) => {
-    const s = document.createElement('span');
-    s.textContent = faces[n % faces.length];
-    s.style.cssText = `left:${rand(0, 96)}%;--s:${rand(1.4, 3.6)}rem;--t:${rand(5, 10)}s;--d:${rand(-10, 0)}s;--sway:${rand(-50, 50)}px`;
-    return s;
+  box.replaceChildren(...Array.from({ length: 90 }, () => {
+    const flake = document.createElement('i');
+    const size = rand(2, 8);
+    flake.style.cssText = `left:${rand(0, 100)}%;--s:${size}px;--o:${rand(.35, .95)};--b:${size > 6 ? 1.5 : 0}px;` +
+      `--t:${rand(14, 22) - size}s;--d:${rand(-20, 0)}s;--sway:${rand(10, 40)}px`;
+    return flake;
   }));
 }
 
@@ -217,7 +242,8 @@ function go(n) {
   if (last) {
     bars.at(-1).className = 'done';
     confetti();
-    floaters();
+    schemer();
+    snow();
     if (!preview && !reported) {
       reported = true;
       fetch(`/api/gift/${encodeURIComponent(token)}/opened`, { method: 'POST' }).catch(() => {});

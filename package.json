@@ -4,8 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler d1 migrations apply xchange --local && wrangler dev",
-    "deploy": "wrangler d1 migrations apply xchange --remote && wrangler deploy",
+    "schemers": "node scripts/schemers.mjs",
+    "dev": "npm run schemers && wrangler d1 migrations apply xchange --local && wrangler dev",
+    "deploy": "npm run schemers && wrangler d1 migrations apply xchange --remote && wrangler deploy",
     "test": "node test.js"
   },
   "devDependencies": {
