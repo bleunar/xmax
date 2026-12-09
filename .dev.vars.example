@@ -1,0 +1,4 @@
+GMAIL_USER=you@gmail.com
+GMAIL_APP_PASSWORD=abcdefghijklmnop
+# Local only: skips the Cloudflare Access check. Never set this in production.
+DEV_NO_AUTH=true

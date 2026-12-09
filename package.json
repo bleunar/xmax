@@ -1,0 +1,13 @@
+{
+  "name": "xchange",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler d1 migrations apply xchange --local && wrangler dev",
+    "deploy": "wrangler d1 migrations apply xchange --remote && wrangler deploy",
+    "test": "node test.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.172.1"
+  }
+}
