@@ -6,51 +6,75 @@
 <meta name="robots" content="noindex">
 <title>Your gift exchange 🎁</title>
 <style>
-  :root { --ink: #1e1450; --lime: #cdf564; --pink: #ff6ec7; --orange: #ff4632; --blue: #2d46b9; }
+  :root {
+    --ink: #1e1450; --lime: #cdf564; --pink: #ff6ec7; --orange: #ff4632; --blue: #2d46b9;
+    /* Spacing scales with the viewport and respects notches / home indicators. */
+    --pad-x: max(clamp(24px, 7vw, 9rem), env(safe-area-inset-left), env(safe-area-inset-right));
+    --pad-top: max(clamp(52px, 9vh, 120px), calc(env(safe-area-inset-top) + 36px));
+    --pad-bottom: max(clamp(44px, 8vh, 110px), calc(env(safe-area-inset-bottom) + 36px));
+  }
   * { box-sizing: border-box; margin: 0; }
   [hidden] { display: none !important; }
-  html, body { height: 100%; background: #000; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
-  body { display: grid; place-items: center; overflow: hidden; }
+  html, body { height: 100%; overflow: hidden; background: #000; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
 
-  .story { position: relative; width: min(100vw, 480px); height: min(100dvh, 860px); overflow: hidden; border-radius: clamp(0px, (100vw - 480px) * 99, 24px); }
-  .bars { position: absolute; inset: 14px 14px auto; display: flex; gap: 4px; z-index: 3; }
-  .bars span { flex: 1; height: 3px; border-radius: 3px; background: #fff5; overflow: hidden; }
+  .story { position: fixed; inset: 0; overflow: hidden; }
+  .bars { position: absolute; top: max(14px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right)); display: flex; gap: 4px; z-index: 3; }
+  .bars span { flex: 1; height: clamp(3px, .45vh, 5px); border-radius: 3px; background: #fff5; overflow: hidden; }
   .bars span::after { content: ""; display: block; height: 100%; width: 0; background: #fff; }
   .bars .done::after { width: 100%; }
   .bars .run::after { animation: fill var(--dur) linear forwards; }
 
-  .slide { position: absolute; inset: 0; display: none; flex-direction: column; justify-content: center; gap: 18px; padding: 72px 32px 56px; overflow: hidden; isolation: isolate; }
+  .slide { position: absolute; inset: 0; display: none; flex-direction: column; justify-content: center; gap: clamp(14px, 2.6vh, 32px); padding: var(--pad-top) var(--pad-x) var(--pad-bottom); overflow: hidden; isolation: isolate; }
   .slide.active { display: flex; }
-  .slide::before { content: ""; position: absolute; width: 140%; aspect-ratio: 1; left: -20%; top: 35%; border-radius: 42% 58% 61% 39% / 45% 39% 61% 55%; background: var(--shape); animation: spin 18s linear infinite, grow 1.2s cubic-bezier(.2, .8, .2, 1) both; z-index: -1; }
+  .slide::before { content: ""; position: absolute; left: 50%; top: 38%; width: max(150vw, 150vh); aspect-ratio: 1; translate: -50% 0; border-radius: 42% 58% 61% 39% / 45% 39% 61% 55%; background: var(--shape); animation: spin 22s linear infinite, grow 1.2s cubic-bezier(.2, .8, .2, 1) both; z-index: -1; }
   .slide > * { position: relative; }
 
   .s1 { background: var(--ink); --shape: var(--blue); }
   .s2 { background: var(--lime); --shape: var(--pink); color: var(--ink); }
   .s3 { background: var(--orange); --shape: var(--ink); }
-  .s4 { background: #121212; --shape: #1ed76022; align-items: center; text-align: center; }
+  .s4 { background: #121212; --shape: #1ed76022; align-items: center; }
   .error { background: var(--ink); --shape: var(--blue); }
 
-  .kicker { font-size: 1.25rem; font-weight: 600; }
-  .big { font-size: clamp(2.4rem, 11vw, 3.6rem); font-weight: 900; line-height: 1; letter-spacing: -.04em; overflow-wrap: anywhere; }
-  .huge { font-size: clamp(3rem, 15vw, 5rem); font-weight: 900; line-height: .95; letter-spacing: -.05em; overflow-wrap: anywhere; }
-  .hint { position: absolute; bottom: 28px; left: 32px; opacity: .7; font-size: .9rem; }
+  .kicker { font-size: clamp(1.05rem, min(3.4vw, 3.6vh), 2.2rem); font-weight: 600; max-width: 40ch; }
+  .big { font-size: clamp(2.2rem, min(9.5vw, 11vh), 7.5rem); font-weight: 900; line-height: 1; letter-spacing: -.04em; max-width: 16ch; overflow-wrap: anywhere; }
+  .huge { font-size: clamp(2.8rem, min(14vw, 17vh), 11rem); font-weight: 900; line-height: .95; letter-spacing: -.05em; overflow-wrap: anywhere; }
+  .hint { position: absolute; bottom: calc(var(--pad-bottom) / 2.4); left: var(--pad-x); opacity: .7; font-size: clamp(.85rem, 1.8vh, 1.1rem); }
+  .hint .mouse { display: none; }
+  @media (hover: hover) and (pointer: fine) { .hint .touch { display: none; } .hint .mouse { display: inline; } }
 
   .rise { animation: rise .8s cubic-bezier(.2, .8, .2, 1) both; animation-delay: var(--d, 0s); }
   .pop { animation: pop 1s cubic-bezier(.2, 1.6, .4, 1) both; animation-delay: var(--d, 0s); }
-  .letters span { display: inline-block; white-space: pre; animation: drop .6s cubic-bezier(.2, 1.4, .4, 1) both; }
+  .letters .word { display: inline-block; max-width: 100%; }
+  .letters .word span { display: inline-block; animation: drop .6s cubic-bezier(.2, 1.4, .4, 1) both; }
 
-  .card { width: 100%; border-radius: 20px; padding: 28px 24px; background: linear-gradient(135deg, var(--pink), var(--orange) 50%, var(--lime)); color: var(--ink); text-align: left; display: grid; gap: 18px; box-shadow: 0 20px 60px #0008; }
-  .card small { display: block; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; font-size: .75rem; opacity: .75; }
-  .card .val { font-size: 2rem; font-weight: 900; letter-spacing: -.03em; line-height: 1.05; overflow-wrap: anywhere; }
+  /* Final slide: the schemer + summary card. Stacked on portrait, side by side on wide screens. */
+  .end { display: flex; flex-direction: column; align-items: center; gap: clamp(16px, 3.5vh, 48px); width: 100%; max-width: 1200px; text-align: center; }
+  .summary { display: flex; flex-direction: column; align-items: center; gap: clamp(12px, 2.4vh, 26px); width: min(100%, 580px); }
+  @media (min-aspect-ratio: 1/1) and (min-width: 700px) {
+    .end { flex-direction: row; justify-content: center; gap: clamp(28px, 7vw, 120px); text-align: left; }
+    .summary { align-items: flex-start; }
+  }
+
+  .schemer { font-size: clamp(5rem, min(30vw, 26vh), 16rem); line-height: 1; filter: drop-shadow(0 .08em .12em #0009); }
+  .face { display: block; animation: scheme 2.4s ease-in-out infinite; }
+  .hands { position: absolute; left: 50%; bottom: -.14em; translate: -50% 0; display: flex; font-size: .48em; }
+  .hands span { display: inline-block; animation: rub .26s ease-in-out infinite alternate; }
+  .hands span + span { margin-left: -.3em; animation-direction: alternate-reverse; }
+
+  .card { width: 100%; border-radius: clamp(16px, 2.4vh, 28px); padding: clamp(20px, 3.6vh, 40px) clamp(20px, 3vw, 40px); background: linear-gradient(135deg, var(--pink), var(--orange) 50%, var(--lime)); color: var(--ink); text-align: left; display: grid; gap: clamp(12px, 2.4vh, 24px); box-shadow: 0 20px 60px #0008; }
+  .card small { display: block; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; font-size: clamp(.7rem, 1.6vh, .95rem); opacity: .75; }
+  .card .val { font-size: clamp(1.6rem, min(6.5vw, 5.5vh), 3.4rem); font-weight: 900; letter-spacing: -.03em; line-height: 1.05; overflow-wrap: anywhere; }
 
   .zone { position: absolute; top: 0; bottom: 0; z-index: 2; background: none; border: 0; cursor: pointer; }
   .zone.prev { left: 0; width: 33%; }
   .zone.next { right: 0; width: 67%; }
   .s4.active ~ .zone.next { display: none; }
   .zone:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }
-  .replay { font: inherit; font-weight: 700; padding: 12px 26px; border-radius: 999px; border: 0; background: #fff; color: #000; cursor: pointer; }
+  .replay { font: inherit; font-weight: 700; font-size: clamp(1rem, 2vh, 1.25rem); padding: .75em 1.6em; border-radius: 999px; border: 0; background: #fff; color: #000; cursor: pointer; }
 
-  .confetti { position: absolute; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+  .floaters, .confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .floaters span { position: absolute; bottom: -1.5em; font-size: var(--s); opacity: 0; animation: float var(--t) linear var(--d) infinite; }
+  .confetti { z-index: 1; }
   .confetti i { position: absolute; top: -20px; width: 8px; height: 14px; animation: fall linear forwards; }
 
   @keyframes fill { to { width: 100%; } }
@@ -60,10 +84,18 @@
   @keyframes pop { 0% { opacity: 0; scale: .3; rotate: -8deg; } 100% { opacity: 1; scale: 1; rotate: 0deg; } }
   @keyframes drop { from { opacity: 0; translate: 0 -60px; rotate: 20deg; } }
   @keyframes fall { to { translate: var(--x) 110vh; rotate: var(--r); } }
+  @keyframes scheme { 0%, 100% { rotate: -8deg; scale: 1; } 40%, 60% { rotate: 7deg; scale: 1.05; } }
+  @keyframes rub { from { translate: 0 -.1em; rotate: -10deg; } to { translate: 0 .1em; rotate: 10deg; } }
+  @keyframes float {
+    0% { translate: 0 0; opacity: 0; }
+    10%, 85% { opacity: .85; }
+    50% { translate: var(--sway) -55vh; }
+    100% { translate: 0 -115vh; opacity: 0; }
+  }
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
-    .confetti { display: none; }
+    .confetti, .floaters { display: none; }
   }
 </style>
 </head>
@@ -75,7 +107,7 @@
     <p class="kicker rise">Hey <span data-k="giver"></span> 👋</p>
     <h1 class="big rise" style="--d: .25s">Your gift exchange assignment is in.</h1>
     <p class="kicker rise" style="--d: .6s">Let's see what you got.</p>
-    <p class="hint">Tap to continue →</p>
+    <p class="hint"><span class="touch">Tap</span><span class="mouse">Click or press →</span> to continue</p>
   </section>
 
   <section class="slide s2">
@@ -89,12 +121,21 @@
   </section>
 
   <section class="slide s4">
-    <div class="card pop">
-      <div><small>Your theme</small><div class="val" data-k="theme"></div></div>
-      <div><small>Your person</small><div class="val" data-k="nickname"></div></div>
+    <div class="floaters" aria-hidden="true"></div>
+    <div class="end">
+      <div class="schemer pop" aria-hidden="true">
+        <span class="face">😏</span>
+        <span class="hands"><span>🫱</span><span>🫲</span></span>
+      </div>
+      <div class="summary">
+        <div class="card pop" style="--d: .25s">
+          <div><small>Your theme</small><div class="val" data-k="theme"></div></div>
+          <div><small>Your person</small><div class="val" data-k="nickname"></div></div>
+        </div>
+        <p class="kicker rise" style="--d: .5s">Act natural. Keep it secret. 🤫</p>
+        <button class="replay rise" style="--d: .7s" type="button">Replay</button>
+      </div>
     </div>
-    <p class="kicker rise" style="--d: .4s">Keep it secret 🤫</p>
-    <button class="replay rise" style="--d: .6s" type="button">Replay</button>
     <div class="confetti" aria-hidden="true"></div>
   </section>
 
@@ -114,6 +155,7 @@ const slides = $$('.slide:not(.error)');
 const token = location.pathname.split('/')[2];
 const preview = location.hash === '#preview';
 const autoplay = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rand = (min, max) => min + Math.random() * (max - min);
 let at = 0;
 let timer;
 let reported = false;
@@ -125,9 +167,17 @@ document.documentElement.style.setProperty('--dur', `${DURATION}ms`);
 function fill(key, value) {
   for (const el of $$(`[data-k=${key}]`)) {
     if (el.classList.contains('letters')) {
-      el.replaceChildren(...[...value].map((ch, i) => Object.assign(document.createElement('span'), {
-        textContent: ch, style: `animation-delay: ${0.6 + i * 0.07}s`,
-      })));
+      // Letters drop in one by one; grouped per word so lines only break between words.
+      let i = 0;
+      const words = value.split(/(\s+)/).map((part) => {
+        if (/^\s+$/.test(part)) return part;
+        const word = Object.assign(document.createElement('span'), { className: 'word' });
+        word.append(...[...part].map((ch) => Object.assign(document.createElement('span'), {
+          textContent: ch, style: `animation-delay: ${0.6 + i++ * 0.07}s`,
+        })));
+        return word;
+      });
+      el.replaceChildren(...words);
       el.setAttribute('aria-label', value);
     } else el.textContent = value;
   }
@@ -138,10 +188,22 @@ function confetti() {
   const colors = ['#cdf564', '#ff6ec7', '#ff4632', '#2d46b9', '#fff'];
   box.replaceChildren(...Array.from({ length: 70 }, () => {
     const i = document.createElement('i');
-    i.style.cssText = `left:${Math.random() * 100}%;background:${colors[Math.floor(Math.random() * colors.length)]};` +
-      `animation-duration:${2 + Math.random() * 2.5}s;animation-delay:${Math.random() * .8}s;` +
-      `--x:${Math.random() * 120 - 60}px;--r:${Math.random() * 720 - 360}deg`;
+    i.style.cssText = `left:${rand(0, 100)}%;background:${colors[Math.floor(rand(0, colors.length))]};` +
+      `animation-duration:${rand(2, 4.5)}s;animation-delay:${rand(0, .8)}s;--x:${rand(-60, 60)}px;--r:${rand(-360, 360)}deg`;
     return i;
+  }));
+}
+
+// Scheming faces drifting up like live reactions. Negative delays start them mid-flight.
+function floaters() {
+  const box = document.querySelector('.floaters');
+  if (box.childElementCount) return;
+  const faces = ['😏', '😈', '🤭', '😼', '🫢', '🤫'];
+  box.replaceChildren(...Array.from({ length: 18 }, (_, n) => {
+    const s = document.createElement('span');
+    s.textContent = faces[n % faces.length];
+    s.style.cssText = `left:${rand(0, 96)}%;--s:${rand(1.4, 3.6)}rem;--t:${rand(5, 10)}s;--d:${rand(-10, 0)}s;--sway:${rand(-50, 50)}px`;
+    return s;
   }));
 }
 
@@ -155,6 +217,7 @@ function go(n) {
   if (last) {
     bars.at(-1).className = 'done';
     confetti();
+    floaters();
     if (!preview && !reported) {
       reported = true;
       fetch(`/api/gift/${encodeURIComponent(token)}/opened`, { method: 'POST' }).catch(() => {});

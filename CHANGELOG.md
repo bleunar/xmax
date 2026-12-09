@@ -2,6 +2,22 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The gift reveal fills the whole screen instead of a phone-sized card. Type, spacing and layout scale with the viewport, from phones in portrait or landscape to tablets and wide desktops, and respect notches and safe areas.
+- On wide screens the final slide puts the schemer and the summary card side by side. On portrait screens they stack.
+- The hint reads "Tap to continue" on touch devices and "Click or press → to continue" with a mouse.
+
+### Added
+
+- Scheming finale: a wobbling 😏 rubbing its hands (🫱🫲), with 😈🤭😼🫢🤫 drifting up like live reactions. Hidden when reduced motion is on.
+
+### Fixed
+
+- Long nicknames no longer break in the middle of a word on the letter-by-letter slide.
+
 ## [0.1.0] - 2026-12-10
 
 First version.
