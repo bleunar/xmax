@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { register } from 'node:module';
 import { draw, problems } from './src/assign.js';
 import { sendAll } from './src/smtp.js';
 
@@ -77,5 +78,50 @@ assert.ok(log.includes(`AUTH PLAIN ${btoa('\0me@gmail.com\0pw')}`));
 assert.ok(log.includes('RSET'), 'resets after a failed recipient');
 assert.ok(log.includes('Subject: =?UTF-8?B?SMOpbGxvIPCfjoE=?='), 'subject is UTF-8 encoded');
 assert.equal(log.at(-1), 'QUIT');
+
+// --- Access JWT check, through the Worker itself ---
+// Node has no cloudflare:sockets, so stub it before importing the Worker.
+register(`data:text/javascript,${encodeURIComponent(
+  "export const resolve = (s, c, next) => s === 'cloudflare:sockets' ? { url: 'data:text/javascript,export const connect = () => {}', shortCircuit: true } : next(s, c);",
+)}`);
+const { default: worker } = await import('./src/index.js');
+const rsa = () => crypto.subtle.generateKey(
+  { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+const team = await rsa();
+const stranger = await rsa();
+const fetched = [];
+globalThis.fetch = async (url) => {
+  fetched.push(String(url));
+  return Response.json({ keys: [{ ...(await crypto.subtle.exportKey('jwk', team.publicKey)), kid: 'k1' }] });
+};
+const b64 = (x) => Buffer.from(JSON.stringify(x)).toString('base64url');
+async function jwt(claims, { kid = 'k1', alg = 'RS256', key = team.privateKey } = {}) {
+  const signed = `${b64({ alg, kid })}.${b64(claims)}`;
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(signed));
+  return `${signed}.${Buffer.from(sig).toString('base64url')}`;
+}
+const emptyDb = { prepare: () => ({ bind() { return this; }, all: async () => ({ results: [] }) }) };
+const env = { ACCESS_TEAM_DOMAIN: 'team.example.com', ACCESS_AUD: 'aud-1', DB: emptyDb };
+const status = async (token) => (await worker.fetch(new Request('https://gifts.test/controller/api/state',
+  { headers: token ? { 'Cf-Access-Jwt-Assertion': token } : {} }), env)).status;
+const good = { iss: 'https://team.example.com', aud: ['aud-1'], exp: Date.now() / 1000 + 60 };
+
+assert.equal(await status(await jwt(good)), 200, 'valid Access token');
+assert.equal(fetched[0], 'https://team.example.com/cdn-cgi/access/certs');
+assert.equal(await status(await jwt({ ...good, aud: 'aud-1' })), 200, 'aud may be a string');
+assert.equal(await status(null), 403, 'no token');
+assert.equal(await status('aaa.bbb.ccc'), 403, 'garbage token');
+assert.equal(await status(await jwt({ ...good, aud: ['other-app'] })), 403, 'wrong audience');
+assert.equal(await status(await jwt({ ...good, iss: 'https://evil.cloudflareaccess.com' })), 403, 'wrong issuer');
+assert.equal(await status(await jwt({ ...good, exp: Date.now() / 1000 - 1 })), 403, 'expired');
+assert.equal(await status(await jwt(good, { key: stranger.privateKey })), 403, 'signed by another key');
+assert.equal(await status(await jwt(good, { alg: 'none' })), 403, 'alg none');
+const [h, , s] = (await jwt(good)).split('.');
+assert.equal(await status(`${h}.${b64({ ...good, aud: ['aud-1', 'x'] })}.${s}`), 403, 'tampered claims');
+const before = fetched.length;
+assert.equal(await status(await jwt(good, { kid: 'rotated' })), 403, 'unknown key id');
+assert.equal(fetched.length, before + 1, 'refetches keys once for an unknown key id');
+assert.equal((await worker.fetch(new Request('https://gifts.test/controller/api/state'), { ...env, DEV_NO_AUTH: 'true' })).status, 200,
+  'DEV_NO_AUTH=true skips the check (local only)');
 
 console.log('ok');

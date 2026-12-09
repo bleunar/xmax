@@ -98,10 +98,10 @@ function message(a, link) {
     to: a.email,
     subject: '🎁 Your gift exchange assignment is here',
     text: `Hi ${a.giver_name}!\n\nYour gift exchange assignment is ready. Open it here:\n${link}\n\nKeep it secret 🤫`,
-    html: `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:32px;text-align:center;background:#1a0b2e;color:#fff;border-radius:16px">
-<p style="font-size:18px;margin:0">Hi ${esc(a.giver_name)}!</p>
+    html: `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:32px;text-align:center;background:#b3001b;color:#fff8e7;border-radius:16px;border-top:8px solid #f5c542">
+<p style="font-size:18px;margin:0">Hi ${esc(a.giver_name)}! 🎄</p>
 <h1 style="font-size:30px;margin:8px 0 24px">Your gift exchange assignment is ready 🎁</h1>
-<a href="${esc(link)}" style="display:inline-block;background:#1ed760;color:#000;font-weight:700;padding:14px 28px;border-radius:999px;text-decoration:none">Reveal my assignment</a>
+<a href="${esc(link)}" style="display:inline-block;background:#f5c542;color:#7a0012;font-weight:800;padding:14px 28px;border-radius:999px;text-decoration:none">Unwrap my assignment</a>
 <p style="opacity:.7;margin:24px 0 0">Keep it secret 🤫</p></div>`,
   };
 }
