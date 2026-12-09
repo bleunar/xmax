@@ -189,6 +189,8 @@ async function controller(req, env, url) {
     case 'POST send': {
       if (!s.assignments.length) return fail('Draw assignments first');
       if (s.warnings.length && !body.force) return json({ error: 'The draw has warnings', warnings: s.warnings }, 409);
+      // ponytail: no server-side lock against two concurrent sends (the UI blocks double clicks);
+      // add a "sending" flag row if more than one admin ever uses the controller.
       const todo = s.assignments.filter((a) => !a.sent_at);
       await send(env, todo.map((a) => message(a, `${url.origin}/gift/${a.token}`)), (m, e) =>
         (e
