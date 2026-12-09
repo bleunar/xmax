@@ -11,7 +11,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - The first slide is now a wrapped present instead of a Wrapped-style intro:
   - red polka-dot wrapping paper with falling snow;
   - a gold ribbon that ties itself across the screen, with a bow that pops in and shakes every few seconds;
-  - a swinging gift tag reading "To: *name* 🎄 / Your gift exchange mission is here. / From: the gift exchange elves 🧝".
+  - a swinging gift tag reading "To: *name* 🎄 / Your gift exchange mission is here.".
 - The hint reads "Tap to unwrap" on touch devices and "Click or press → to unwrap" with a mouse.
 - The demo reveal (`/gift/demo`) is addressed to "You".
 
@@ -23,6 +23,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Fixed
 
 - Long nicknames no longer break in the middle of a word on the letter-by-letter slide.
+- The gift tag no longer jumps when its entrance animation hands off to the looping swing. The swing now starts from the tag's resting angle and moves through the centre without pausing.
 
 ## [0.1.0] - 2026-12-10
 

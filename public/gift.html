@@ -125,7 +125,14 @@
   @keyframes fall { to { translate: var(--x) 110vh; rotate: var(--r); } }
   @keyframes tie-v { from { scale: 1 0; } }
   @keyframes tie-h { from { scale: 0 1; } }
-  @keyframes swing { 0%, 100% { rotate: -2.5deg; } 50% { rotate: 1.5deg; } }
+  /* Starts and ends at 0deg (where the intro leaves the tag) so the hand-off is seamless; per-segment easing
+     keeps speed through the centre like a pendulum, so loops join without a pause. */
+  @keyframes swing {
+    0% { rotate: 0deg; animation-timing-function: ease-out; }
+    25% { rotate: -2.5deg; animation-timing-function: ease-in-out; }
+    75% { rotate: 1.5deg; animation-timing-function: ease-in; }
+    100% { rotate: 0deg; }
+  }
   @keyframes jiggle { 0%, 70%, 100% { rotate: 0deg; } 76% { rotate: -9deg; } 82% { rotate: 7deg; } 88% { rotate: -4deg; } 94% { rotate: 2deg; } }
   @keyframes scheme { 0%, 100% { rotate: -8deg; scale: 1; } 40%, 60% { rotate: 7deg; scale: 1.05; } }
   @keyframes rub { from { translate: 0 -.1em; rotate: -10deg; } to { translate: 0 .1em; rotate: 10deg; } }
@@ -155,7 +162,6 @@
       <div class="tag-card">
         <p class="tag-to">To: <span data-k="giver"></span> 🎄</p>
         <h1 class="tag-title">Your gift exchange mission is here.</h1>
-        <p class="tag-from">From: the gift exchange elves 🧝</p>
       </div>
     </div>
     <p class="hint"><span class="touch">Tap</span><span class="mouse">Click or press →</span> to unwrap</p>
