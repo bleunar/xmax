@@ -1,0 +1,25 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
+
+## [0.1.0] - 2026-12-10
+
+First version.
+
+### Added
+
+- Cloudflare Worker with D1 storage, serving the controller, the gift page and their APIs.
+- Controller (`/controller`):
+  - Participants with name, nickname and email.
+  - Gift themes, which must match the participant count.
+  - Exclusion pairs.
+- Two draw modes: random (no self-assignment) and single cycle. Both respect exclusions.
+- Staged draws with manual override. Rule breaks show as warnings, and sending asks for confirmation.
+- Gmail SMTP sending over Workers TCP sockets in one session, with per-recipient status and "Retry unsent".
+- "Send test email to me", linking to a demo reveal.
+- Setup locks once anything is sent. "Reset draw" invalidates all links, and "Delete all data" removes everything.
+- Spotify Wrapped–style reveal page (`/gift/<token>`) with story progress bars, tap and keyboard navigation, confetti, and reduced-motion support.
+- "Opened" tracking, set when a participant finishes their reveal. Admin previews don't count.
+- Cloudflare Access protection for the controller, with the Worker verifying the Access JWT. `workers.dev` and preview URLs are disabled.
+- Self-check (`npm test`) for the draw, the rule checks and the SMTP client.
+- Documentation: README, setup, admin guide, architecture.
