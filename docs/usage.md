@@ -71,7 +71,7 @@ To change something after sending, such as someone dropping out:
 The last slide of the reveal shows a scheming face next to the summary card. By default it's the 😏 emoji. To use your own pictures:
 
 1. Put image files in `public/img/schemers/`. Any name works. Allowed formats are PNG, GIF (animated is fine), WebP, JPG and SVG.
-2. Commit and push. The deploy (`npm run deploy`) lists the folder, and each time the finale shows, one image is picked at random.
+2. Commit and push. The deploy (`npm run deploy`) lists the folder. Each time someone opens their link, one image is picked at random, and it stays the same until they refresh the page.
 
 Notes:
 

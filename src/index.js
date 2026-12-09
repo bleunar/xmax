@@ -6,7 +6,7 @@ const json = (data, status = 200) => Response.json(data, { status });
 const fail = (error, status = 400) => json({ error }, status);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
-const DEMO = { giver: 'there', nickname: 'Mystery Elf', theme: 'Something red' };
+const DEMO = { giver: 'You', nickname: 'Mystery Elf', theme: 'Something red' };
 
 export default {
   async fetch(req, env) {

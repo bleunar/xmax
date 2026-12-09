@@ -8,12 +8,17 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - The gift reveal fills the whole screen instead of a phone-sized card. Type, spacing and layout scale with the viewport, from phones in portrait or landscape to tablets and wide desktops, and respect notches and safe areas.
 - On wide screens the final slide puts the schemer and the summary card side by side. On portrait screens they stack.
-- The hint reads "Tap to continue" on touch devices and "Click or press → to continue" with a mouse.
+- The first slide is now a wrapped present instead of a Wrapped-style intro:
+  - red polka-dot wrapping paper with falling snow;
+  - a gold ribbon that ties itself across the screen, with a bow that pops in and shakes every few seconds;
+  - a swinging gift tag reading "To: *name* 🎄 / Your gift exchange mission is here. / From: the gift exchange elves 🧝".
+- The hint reads "Tap to unwrap" on touch devices and "Click or press → to unwrap" with a mouse.
+- The demo reveal (`/gift/demo`) is addressed to "You".
 
 ### Added
 
 - Scheming finale: a big wobbling 😏 rubbing its hands (🫱🫲) next to the summary card, over endless falling snow. Snow is hidden when reduced motion is on.
-- Custom finale images: drop images into `public/img/schemers/` (PNG, GIF, WebP, JPG or SVG). Each time the finale shows, one is picked at random and replaces the emoji, framed as a wobbling sticker. `scripts/schemers.mjs` lists the folder at dev and deploy time. With an empty folder, the page falls back to the emoji.
+- Custom finale images: drop images into `public/img/schemers/` (PNG, GIF, WebP, JPG or SVG). One is picked at random per page load and replaces the emoji, framed as a wobbling sticker. Next, Replay and the arrow keys keep the same image; only a refresh reshuffles. `scripts/schemers.mjs` lists the folder at dev and deploy time. With an empty folder, the page falls back to the emoji.
 
 ### Fixed
 

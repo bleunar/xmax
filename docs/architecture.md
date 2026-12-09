@@ -78,7 +78,7 @@ The event state is derived, not stored:
 
 Static assets can't be listed at runtime. Instead, `scripts/schemers.mjs` runs before `dev` and `deploy` and writes `public/img/schemers/index.json`, a JSON array of filenames. That file is gitignored and regenerated on every deploy.
 
-The gift page fetches the list, preloads the images, and picks one at random each time the finale slide is shown. A missing or empty list keeps the emoji version.
+The gift page fetches the list, preloads the images, and picks one at random once per page load. It's kept across Next, Replay and arrow keys, and repeated presses on the current slide are ignored. A missing or empty list keeps the emoji version.
 
 ## Security
 
