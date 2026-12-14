@@ -16,6 +16,7 @@ const DEMO = {
 // Real calendar dates only. Date.parse('2026-02-31') doesn't fail: it rolls over to March 3, so compare the round trip.
 const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().startsWith(s);
 const eventReady = (e) => Boolean(e?.venue && e.event_date && e.min_price !== null && e.min_price !== undefined);
+const text = (v) => String(v ?? '').trim();
 const toB64 = (u8) => {
   let out = '';
   for (let i = 0; i < u8.length; i += 0x8000) out += String.fromCharCode(...u8.subarray(i, i + 0x8000));
@@ -47,8 +48,11 @@ async function route(req, env) {
   let admin = false;
   try {
     if (url.pathname.startsWith('/gift/')) return await env.ASSETS.fetch(new Request(new URL('/gift', url)));
+    if (url.pathname.startsWith('/join/')) return await env.ASSETS.fetch(new Request(new URL('/join', url)));
     const g = url.pathname.match(/^\/api\/gift\/([\w-]+)(\/opened|\/photo)?$/);
     if (g) return await gift(env, req, g[1], g[2]);
+    const j = url.pathname.match(/^\/api\/join\/([\w-]+)(\/photo)?$/);
+    if (j) return await join(env, req, j[1], j[2]);
     if (url.pathname.startsWith('/controller/api/')) {
       if (!(admin = await isAdmin(req, env))) return fail('Forbidden', 403);
       return await controller(req, env, url);
@@ -97,6 +101,70 @@ async function gift(env, req, token, sub) {
   });
 }
 
+// The join page: a person answers their invitation with their own private link. The link is the only credential,
+// and it only ever touches that one person's row. Answers are final, and close once a draw exists.
+const DEMO_JOIN = { name: 'Juan Dela Cruz', nickname: null, status: 'pending', closed: false, allow_nickname: true, allow_photo: true };
+async function join(env, req, token, sub) {
+  const db = env.DB;
+  const currency = env.CURRENCY ?? '₱';
+  const settings = await loadSettings(db);
+  const e = (await db.prepare('SELECT venue, event_date, event_time, min_price FROM event WHERE id = 1').first()) ?? {};
+  const event = { venue: e.venue ?? null, date: e.event_date ?? null, time: e.event_time ?? null, min_price: e.min_price ?? null, currency };
+  if (token === 'demo') {
+    if (req.method !== 'GET') return json({ ...DEMO_JOIN, ...settings, event, status: 'confirmed', nickname: 'Mystery Elf' });
+    return json({ ...DEMO_JOIN, allow_nickname: true, allow_photo: true, event: { venue: 'Casa de Santa, Main Street', date: '2026-12-20', time: '18:00', min_price: 500, currency } });
+  }
+  const read = () => db.prepare('SELECT id, name, nickname, rsvp FROM participants WHERE invite_token = ?').bind(token).first();
+  let p = await read();
+  if (!p) return fail('This invitation link is not valid.', 404);
+  const closed = Boolean(await db.prepare('SELECT 1 AS x FROM assignments LIMIT 1').first());
+  const view = () => ({ name: p.name, nickname: p.nickname || null, status: p.rsvp, closed, ...settings, event });
+
+  if (sub === '/photo') {
+    if (req.method !== 'PUT') return fail('Method not allowed', 405);
+    if (!settings.allow_photo || closed || p.rsvp === 'declined') return fail('A photo cannot be added right now.', 409);
+    const bad = await savePhoto(db, p.id, req);
+    return bad ?? new Response(null, { status: 204 });
+  }
+  if (req.method === 'POST') {
+    const body = await req.json().catch(() => ({}));
+    if (closed) return fail('Sign-ups are closed. Please contact the organizer.', 409);
+    if (p.rsvp !== 'pending') return fail("You've already answered. Please contact the organizer if you need to change it.", 409);
+    if (body.response !== 'yes' && body.response !== 'no') return fail('Please choose yes or no');
+    const yes = body.response === 'yes';
+    let nickname = p.nickname;
+    if (yes) {
+      if (settings.allow_nickname && text(body.nickname)) nickname = text(body.nickname);
+      if (!nickname) return fail(settings.allow_nickname ? 'Please choose a nickname.' : 'The organizer has not set your nickname yet.');
+      if (nickname.length > MAX.nickname) return fail(`Nicknames can be at most ${MAX.nickname} characters`);
+    }
+    const done = await db.prepare("UPDATE participants SET rsvp = ?, nickname = ?, responded_at = datetime('now') WHERE id = ? AND rsvp = 'pending'")
+      .bind(yes ? 'confirmed' : 'declined', nickname ?? '', p.id).run();
+    if (!done.meta.changes) return fail("You've already answered.", 409);
+    p = await read();
+    return json(view());
+  }
+  if (req.method !== 'GET') return fail('Method not allowed', 405);
+  return json(view());
+}
+
+async function loadSettings(db) {
+  const r = await db.prepare('SELECT allow_nickname, allow_photo FROM event WHERE id = 1').first();
+  return { allow_nickname: Boolean(r?.allow_nickname), allow_photo: Boolean(r?.allow_photo) };
+}
+
+// Validates and stores a raw image/jpeg body (the browser resizes it first). Returns an error Response, or null.
+async function savePhoto(db, pid, req) {
+  const bytes = new Uint8Array(await req.arrayBuffer());
+  if (bytes.length > MAX_PHOTO) return fail('That photo is too large', 413);
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return fail('Photos must be JPEG images');
+  await db.prepare(
+    `INSERT INTO photos (participant_id, data) VALUES (?, ?)
+     ON CONFLICT (participant_id) DO UPDATE SET data = excluded.data, updated_at = datetime('now')`,
+  ).bind(pid, toB64(bytes)).run();
+  return null;
+}
+
 // Defense in depth behind Cloudflare Access: verify the Access JWT, so a gap in the
 // Access policy does not expose participant data or the Gmail account.
 const b64url = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
@@ -131,7 +199,7 @@ async function isAdmin(req, env) {
 
 async function state(db) {
   const all = async (sql) => (await db.prepare(sql).all()).results;
-  const [participants, themes, exclusions, assignments, event] = await Promise.all([
+  const [participants, themes, exclusions, assignments, event, settings] = await Promise.all([
     all(`SELECT p.*, ph.participant_id IS NOT NULL AS has_photo, ph.updated_at AS photo_v FROM participants p
          LEFT JOIN photos ph ON ph.participant_id = p.id ORDER BY p.name`),
     all('SELECT * FROM themes ORDER BY id'),
@@ -140,9 +208,11 @@ async function state(db) {
          FROM assignments a JOIN participants g ON g.id = a.giver_id JOIN participants r ON r.id = a.receiver_id
          JOIN themes t ON t.id = a.theme_id ORDER BY g.name`),
     all('SELECT venue, event_date AS date, event_time AS time, min_price FROM event WHERE id = 1'),
+    loadSettings(db),
   ]);
   return {
     event: event[0] ?? { venue: null, date: null, time: null, min_price: null },
+    settings,
     participants,
     themes,
     exclusions,
@@ -152,17 +222,38 @@ async function state(db) {
   };
 }
 
+// One plain, minimal layout for every email: a white card with a red top edge and a single button.
+function layout({ name, heading, intro, button, link, note }) {
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f2"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:8px;border-top:4px solid #b3001b;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;color:#1c1d1f">
+<tr><td style="padding:32px 32px 8px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#6a6c70">Gift exchange</td></tr>
+<tr><td style="padding:0 32px;font-size:24px;line-height:1.3;font-weight:700">${esc(heading)}</td></tr>
+<tr><td style="padding:12px 32px 24px;font-size:16px;line-height:1.5;color:#44474b">${esc(intro)}</td></tr>
+<tr><td style="padding:0 32px 28px"><a href="${esc(link)}" style="display:inline-block;background:#b3001b;color:#ffffff;font-size:16px;font-weight:600;text-decoration:none;padding:12px 24px;border-radius:6px">${esc(button)}</a></td></tr>
+<tr><td style="padding:20px 32px 32px;border-top:1px solid #e6e6e3;font-size:13px;line-height:1.5;color:#6a6c70">${esc(note)}<br>Button not working? Copy this address into your browser:<br><span style="word-break:break-all;color:#44474b">${esc(link)}</span></td></tr>
+</table></td></tr></table>`;
+}
+
 function message(a, link) {
+  const intro = "Open your private link to see who you're giving to and your gift theme.";
+  const note = "This link is just for you, so please don't forward this email.";
   return {
     giver_id: a.giver_id,
     to: a.email,
-    subject: '🎁 Your gift exchange assignment is here',
-    text: `Hi ${a.giver_name}!\n\nYour gift exchange assignment is ready. Open it here:\n${link}\n\nKeep it secret 🤫`,
-    html: `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:32px;text-align:center;background:#b3001b;color:#fff8e7;border-radius:16px;border-top:8px solid #f5c542">
-<p style="font-size:18px;margin:0">Hi ${esc(a.giver_name)}! 🎄</p>
-<h1 style="font-size:30px;margin:8px 0 24px">Your gift exchange assignment is ready 🎁</h1>
-<a href="${esc(link)}" style="display:inline-block;background:#f5c542;color:#7a0012;font-weight:800;padding:14px 28px;border-radius:999px;text-decoration:none">Unwrap my assignment</a>
-<p style="opacity:.7;margin:24px 0 0">Keep it secret 🤫</p></div>`,
+    subject: 'Your gift exchange assignment',
+    text: `Hi ${a.giver_name},\n\nYour gift exchange assignment is ready. ${intro}\n\n${link}\n\n${note}`,
+    html: layout({ heading: `Hi ${a.giver_name}, your assignment is ready.`, intro, button: 'Open my assignment', link, note }),
+  };
+}
+
+function inviteMessage(p, link, remind) {
+  const intro = 'Are you joining the gift exchange? Please let us know with one click. It takes a minute.';
+  const note = "This link is just for you, so please don't forward this email.";
+  return {
+    to: p.email,
+    subject: remind ? 'Reminder: are you joining the gift exchange?' : "You're invited to a gift exchange",
+    text: `Hi ${p.name},\n\n${intro}\n\n${link}\n\n${note}`,
+    html: layout({ heading: `Hi ${p.name}, are you joining?`, intro, button: 'Answer the invitation', link, note }),
   };
 }
 
@@ -173,7 +264,7 @@ function send(env, messages, onResult) {
 }
 
 // Setup changes are refused once anything is sent; before that they discard the staged draw.
-const SETUP = ['POST participants', 'DELETE participants', 'POST themes', 'DELETE themes', 'POST exclusions', 'DELETE exclusions', 'POST stage', 'PUT assignments'];
+const SETUP = ['POST participants', 'DELETE participants', 'POST themes', 'DELETE themes', 'POST exclusions', 'DELETE exclusions', 'POST stage', 'PUT assignments', 'PUT rsvp'];
 
 async function controller(req, env, url) {
   const db = env.DB;
@@ -186,18 +277,22 @@ async function controller(req, env, url) {
   const s = await state(db);
   if (s.locked && SETUP.includes(route)) return fail('Emails were already sent. Reset the draw first.', 409);
   const unstage = q('DELETE FROM assignments');
-  const text = (v) => String(v ?? '').trim();
 
   switch (route) {
     case 'GET state':
       return json(s);
 
     case 'POST participants': {
+      // Added directly (no rsvp given) means already confirmed. 'pending' waits for an invitation answer.
+      const rsvp = body.rsvp === 'pending' ? 'pending' : 'confirmed';
       const [name, nickname, email] = [text(body.name), text(body.nickname), text(body.email).toLowerCase()];
-      if (!name || !nickname || !EMAIL.test(email) || email.length > MAX.email) return fail('Name, nickname and a valid email are required');
+      const nicknameOptional = rsvp === 'pending' && s.settings.allow_nickname;
+      if (!name || (!nickname && !nicknameOptional) || !EMAIL.test(email) || email.length > MAX.email) {
+        return fail(nicknameOptional ? 'Name and a valid email are required' : 'Name, nickname and a valid email are required');
+      }
       if (name.length > MAX.name || nickname.length > MAX.nickname) return fail(`Names can be at most ${MAX.name} characters`);
       if (s.participants.some((p) => p.email === email)) return fail('That email is already in the list');
-      await db.batch([unstage, q('INSERT INTO participants (name, nickname, email) VALUES (?, ?, ?)', name, nickname, email)]);
+      await db.batch([unstage, q('INSERT INTO participants (name, nickname, email, rsvp, invite_token) VALUES (?, ?, ?, ?, ?)', name, nickname, email, rsvp, crypto.randomUUID())]);
       break;
     }
     case 'DELETE participants':
@@ -226,9 +321,11 @@ async function controller(req, env, url) {
       break;
 
     case 'POST stage': {
-      const people = s.participants.map((p) => p.id);
-      if (people.length < 2) return fail('Add at least 2 participants');
-      if (s.themes.length !== people.length) return fail(`There are ${people.length} participants but ${s.themes.length} themes`);
+      const waiting = s.participants.filter((p) => p.rsvp === 'pending').length;
+      if (waiting) return fail(`${waiting} ${waiting === 1 ? 'person has' : 'people have'} not answered yet. Mark them confirmed or declined, or remove them.`);
+      const people = s.participants.filter((p) => p.rsvp === 'confirmed').map((p) => p.id);
+      if (people.length < 2) return fail('At least 2 people must be confirmed');
+      if (s.themes.length !== people.length) return fail(`There are ${people.length} confirmed participants but ${s.themes.length} themes`);
       const pairs = draw(people, s.exclusions.map((e) => [e.a, e.b]), body.mode === 'cycle' ? 'cycle' : 'random');
       if (!pairs) return fail('No valid draw exists with these exclusions. Remove some and try again.');
       const themes = shuffle(s.themes.map((t) => t.id));
@@ -238,6 +335,58 @@ async function controller(req, env, url) {
           q('INSERT INTO assignments (giver_id, receiver_id, theme_id, token) VALUES (?, ?, ?, ?)', g, r, themes[i], crypto.randomUUID()),
         ),
       ]);
+      break;
+    }
+    case 'PUT rsvp': {
+      // Admin override: mark someone confirmed or declined for them, or reopen (pending) so they can answer again.
+      const p = s.participants.find((x) => x.id === Number(id));
+      if (!p) return fail('No such participant', 404);
+      if (!['pending', 'confirmed', 'declined'].includes(body.status)) return fail('Invalid status');
+      const nickname = text(body.nickname) || p.nickname;
+      if (nickname.length > MAX.nickname) return fail(`Names can be at most ${MAX.nickname} characters`);
+      if (body.status === 'confirmed' && !nickname) return fail('Set a nickname first');
+      await db.batch([unstage, q(
+        "UPDATE participants SET rsvp = ?1, nickname = ?2, responded_at = CASE WHEN ?1 = 'pending' THEN NULL ELSE datetime('now') END WHERE id = ?3",
+        body.status, nickname, Number(id),
+      )]);
+      break;
+    }
+    case 'PUT settings':
+      await q(
+        `INSERT INTO event (id, allow_nickname, allow_photo) VALUES (1, ?1, ?2)
+         ON CONFLICT (id) DO UPDATE SET allow_nickname = ?1, allow_photo = ?2`,
+        body.allow_nickname ? 1 : 0, body.allow_photo ? 1 : 0,
+      ).run();
+      break;
+    case 'POST invite': {
+      // body.remind: only people who were invited but haven't answered. Otherwise: people not invited yet.
+      if (s.assignments.length) return fail('Sign-ups are closed while a draw exists. Reset the draw to invite more people.', 409);
+      const remind = body.remind === true;
+      const claim = crypto.randomUUID();
+      await q(
+        `UPDATE participants SET sending_by = ?, sending_at = datetime('now')
+         WHERE rsvp = 'pending' AND invited_at IS ${remind ? 'NOT NULL' : 'NULL'}
+           AND (sending_at IS NULL OR sending_at < datetime('now', '-5 minutes'))`,
+        claim,
+      ).run();
+      const mine = (await q('SELECT id, name, email, invite_token FROM participants WHERE sending_by = ?', claim).all()).results;
+      if (!mine.length) return fail(remind ? 'Nobody is waiting for a reminder.' : 'Everyone has been invited already, or an invitation run is in progress.', 409);
+      try {
+        for (const p of mine) {
+          if (!p.invite_token) {
+            p.invite_token = crypto.randomUUID();
+            await q('UPDATE participants SET invite_token = ? WHERE id = ?', p.invite_token, p.id).run();
+          }
+        }
+        await send(env, mine.map((p) => ({ id: p.id, ...inviteMessage(p, `${url.origin}/join/${p.invite_token}`, remind) })), (m, e) =>
+          (e
+            ? q('UPDATE participants SET invite_error = ? WHERE id = ?', e, m.id)
+            : q("UPDATE participants SET invited_at = COALESCE(invited_at, datetime('now')), invite_error = NULL WHERE id = ?", m.id)
+          ).run(),
+        );
+      } finally {
+        await q('UPDATE participants SET sending_by = NULL, sending_at = NULL WHERE sending_by = ?', claim).run();
+      }
       break;
     }
     case 'PUT event': {
@@ -259,7 +408,7 @@ async function controller(req, env, url) {
     case 'PUT assignments': {
       const [receiver, theme] = [Number(body.receiver_id), Number(body.theme_id)];
       if (!s.assignments.some((a) => a.giver_id === Number(id))) return fail('No such assignment', 404);
-      if (!s.participants.some((p) => p.id === receiver)) return fail('Unknown receiver');
+      if (!s.participants.some((p) => p.id === receiver && p.rsvp === 'confirmed')) return fail('Unknown receiver');
       if (!s.themes.some((t) => t.id === theme)) return fail('Unknown theme');
       await q('UPDATE assignments SET receiver_id = ?, theme_id = ? WHERE giver_id = ?', receiver, theme, Number(id)).run();
       break;
@@ -322,13 +471,8 @@ async function photos(req, db, id) {
   }
   if (req.method === 'PUT') {
     if (!(await one('SELECT 1 AS ok FROM participants WHERE id = ?').first())) return fail('No such participant', 404);
-    const bytes = new Uint8Array(await req.arrayBuffer());
-    if (bytes.length > MAX_PHOTO) return fail('That photo is too large', 413);
-    if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return fail('Photos must be JPEG images');
-    await db.prepare(
-      `INSERT INTO photos (participant_id, data) VALUES (?, ?)
-       ON CONFLICT (participant_id) DO UPDATE SET data = excluded.data, updated_at = datetime('now')`,
-    ).bind(pid, toB64(bytes)).run();
+    const bad = await savePhoto(db, pid, req);
+    if (bad) return bad;
   } else if (req.method === 'DELETE') {
     await one('DELETE FROM photos WHERE participant_id = ?').run();
   } else return fail('Method not allowed', 405);

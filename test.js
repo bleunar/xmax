@@ -126,7 +126,7 @@ async function jwt(claims, { kid = 'k1', alg = 'RS256', key = team.privateKey } 
   const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(signed));
   return `${signed}.${Buffer.from(sig).toString('base64url')}`;
 }
-const emptyDb = { prepare: () => ({ bind() { return this; }, all: async () => ({ results: [] }) }) };
+const emptyDb = { prepare: () => ({ bind() { return this; }, all: async () => ({ results: [] }), first: async () => null }) };
 const env = { ACCESS_TEAM_DOMAIN: 'team.example.com', ACCESS_AUD: 'aud-1', DB: emptyDb };
 const status = async (token) => (await worker.fetch(new Request('https://gifts.test/controller/api/state',
   { headers: token ? { 'Cf-Access-Jwt-Assertion': token } : {} }), env)).status;
@@ -159,7 +159,7 @@ assert.ok(secured.headers.get('content-security-policy').includes("frame-ancesto
 // --- controller and gift API, against a real SQLite database with the real migrations ---
 function d1() {
   const db = new DatabaseSync(':memory:');
-  for (const f of ['0001_init', '0002_send_claim', '0003_event_photos']) db.exec(readFileSync(`./migrations/${f}.sql`, 'utf8'));
+  for (const f of ['0001_init', '0002_send_claim', '0003_event_photos', '0004_rsvp']) db.exec(readFileSync(`./migrations/${f}.sql`, 'utf8'));
   const prepare = (sql) => ({
     args: [],
     bind(...a) { this.args = a; return this; },
@@ -294,5 +294,113 @@ st = (await api('POST', 'wipe')).data;
 assert.equal(st.participants.length, 0);
 assert.equal(st.event.venue, null, 'wipe clears the event');
 assert.equal((await rawCall('GET', `/controller/api/photos/${ann.id}`)).status, 404, 'wipe clears photos');
+
+
+// --- Invitations: invite by email, answer through a private link, only confirmed people are drawn ---
+const jpegOnly = (n = 10) => new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...Array(n).fill(1)]);
+const join = (method, token, body) => call(method, `/api/join/${token}`, body);
+const person = async (name) => (await api('GET', 'state')).data.participants.find((p) => p.name === name);
+let inv = [];
+globalThis.fakeConnect = () => { const { log, socket } = fakeServer(); inv.push(log); return socket; };
+
+// Admin sets nicknames (default): a pending person still needs one.
+assert.equal((await api('GET', 'state')).data.settings.allow_nickname, false, 'settings default to off');
+assert.equal((await api('POST', 'participants', { name: 'Zoe', email: 'zoe@x.com', rsvp: 'pending' })).status, 400, 'nickname required when invitees cannot choose');
+for (const [name, nickname, email] of [['Ivy', 'Elf I', 'ivy@x.com'], ['Jon', 'Elf J', 'jon@x.com'], ['Kim', 'Elf K', 'kim@x.com']]) {
+  assert.equal((await api('POST', 'participants', { name, nickname, email, rsvp: 'pending' })).status, 200);
+}
+st = (await api('GET', 'state')).data;
+assert.ok(st.participants.every((x) => x.rsvp === 'pending' && !x.invited_at));
+
+// Invite everyone once; a second run has nobody left, and a reminder reaches only people who have not answered.
+let r = await api('POST', 'invite');
+assert.equal(r.status, 200);
+assert.equal(inv.length, 1, 'one SMTP session');
+assert.equal(inv[0].filter((l) => l.startsWith('RCPT TO')).length, 3, 'three invitations');
+assert.ok(inv[0].some((l) => l.startsWith('Subject:')), 'has a subject');
+assert.ok((await api('GET', 'state')).data.participants.every((x) => x.invited_at && !x.sending_by));
+assert.equal((await api('POST', 'invite')).status, 409, 'everyone already invited');
+const ivy = await person('Ivy'), jon = await person('Jon'), kim = await person('Kim');
+assert.ok(ivy.invite_token && ivy.invite_token !== jon.invite_token);
+
+// The join page data: only that person, plus the event. Unknown or malformed links are 404.
+let j = await join('GET', ivy.invite_token);
+assert.deepEqual(Object.keys(j.data).sort(), ['allow_nickname', 'allow_photo', 'closed', 'event', 'name', 'nickname', 'status']);
+assert.equal(j.data.name, 'Ivy');
+assert.equal(j.data.status, 'pending');
+assert.equal((await join('GET', 'nope')).status, 404);
+assert.equal((await call('GET', '/api/join/bad%20token')).status, 404);
+assert.equal((await call('GET', '/join/anything')).status, 200, 'join page is served for any token');
+assert.equal((await join('GET', 'demo')).data.name, 'Juan Dela Cruz', 'demo invitation');
+
+// Answering: validated, and final.
+assert.equal((await join('POST', ivy.invite_token, { response: 'maybe' })).status, 400);
+j = await join('POST', ivy.invite_token, { response: 'yes', nickname: 'Hacker' });
+assert.equal(j.status, 200);
+assert.equal(j.data.status, 'confirmed');
+assert.equal(j.data.nickname, 'Elf I', 'nickname from the form is ignored while the admin owns nicknames');
+assert.equal((await join('POST', ivy.invite_token, { response: 'no' })).status, 409, 'first answer is final');
+assert.equal((await join('POST', jon.invite_token, { response: 'no' })).data.status, 'declined');
+assert.equal((await rawCall('PUT', `/api/join/${kim.invite_token}/photo`, jpegOnly())).status, 409, 'photos off by default');
+
+// Reminder goes to the one person still waiting.
+inv = [];
+assert.equal((await api('POST', 'invite', { remind: true })).status, 200);
+assert.equal(inv[0].filter((l) => l.startsWith('RCPT TO')).length, 1, 'only Kim is reminded');
+assert.equal((await api('POST', 'invite', { remind: true })).status, 200, 'a reminder can be repeated');
+assert.equal((await api('POST', 'invite')).status, 409);
+
+// Drawing waits until everyone has answered, then uses confirmed people only.
+await api('POST', 'themes', { label: 'A' });
+await api('POST', 'themes', { label: 'B' });
+assert.match((await api('POST', 'stage', { mode: 'random' })).data.error, /not answered/);
+assert.equal((await api('PUT', `rsvp/${kim.id}`, { status: 'confirmed' })).status, 200, 'admin can confirm for someone');
+assert.equal((await api('PUT', `rsvp/${kim.id}`, { status: 'bogus' })).status, 400);
+assert.equal((await api('PUT', 'rsvp/999', { status: 'confirmed' })).status, 404);
+r = await api('POST', 'stage', { mode: 'cycle' });
+assert.equal(r.status, 200);
+assert.deepEqual(r.data.assignments.map((a) => a.giver_name).sort(), ['Ivy', 'Kim'], 'declined Jon is not drawn');
+assert.equal((await api('PUT', `assignments/${ivy.id}`, { receiver_id: jon.id, theme_id: r.data.themes[0].id })).status, 400, 'cannot give to someone who declined');
+
+// Sign-ups close once a draw exists.
+assert.equal((await api('POST', 'participants', { name: 'Lia', nickname: 'L', email: 'lia@x.com', rsvp: 'pending' })).status, 200, 'adding unstages the draw');
+const lia = await person('Lia');
+await api('POST', 'invite');
+j = await join('POST', lia.invite_token, { response: 'yes' });
+assert.equal(j.data.status, 'confirmed', 'open again after the draw was cleared');
+await api('PUT', `rsvp/${jon.id}`, { status: 'pending' });
+assert.equal((await join('GET', jon.invite_token)).data.status, 'pending', 'admin can reopen an answer');
+await api('PUT', `rsvp/${jon.id}`, { status: 'confirmed' });
+await api('POST', 'themes', { label: 'C' });
+await api('POST', 'themes', { label: 'D' });
+assert.equal((await api('POST', 'stage', { mode: 'random' })).status, 200);
+await api('POST', 'participants', { name: 'Max', nickname: 'M', email: 'max@x.com', rsvp: 'pending' });
+assert.equal((await api('POST', 'stage', { mode: 'random' })).status, 400, 'new pending person blocks the draw');
+const max = await person('Max');
+assert.equal((await api('PUT', `rsvp/${max.id}`, { status: 'declined' })).status, 200);
+st = (await api('POST', 'stage', { mode: 'random' })).data;
+assert.equal(st.assignments.length, 4);
+assert.equal((await api('POST', 'invite')).status, 409, 'no invitations while a draw exists');
+const late = await person('Max');
+assert.equal((await join('POST', late.invite_token, { response: 'yes' })).status, 409, 'answers are refused once drawn');
+assert.equal((await join('GET', late.invite_token)).data.closed, true);
+await api('POST', 'reset');
+
+// Invitees may choose their nickname and add a photo when the admin allows it.
+assert.equal((await api('PUT', 'settings', { allow_nickname: true, allow_photo: true })).data.settings.allow_photo, true);
+assert.equal((await api('POST', 'participants', { name: 'Ned', email: 'ned@x.com', rsvp: 'pending' })).status, 200, 'nickname optional now');
+assert.equal((await api('POST', 'participants', { name: 'Oli', email: 'oli@x.com' })).status, 400, 'but still required for confirmed people');
+const ned = await person('Ned');
+assert.equal((await api('PUT', `rsvp/${ned.id}`, { status: 'confirmed' })).status, 400, 'admin must set a nickname first');
+assert.equal((await join('POST', ned.invite_token, { response: 'yes' })).status, 400, 'invitee must choose one');
+assert.equal((await join('POST', ned.invite_token, { response: 'yes', nickname: 'x'.repeat(81) })).status, 400, 'too long');
+assert.equal((await rawCall('PUT', `/api/join/${ned.invite_token}/photo`, new Uint8Array([1, 2, 3]))).status, 400, 'photo must be a JPEG');
+assert.equal((await rawCall('PUT', `/api/join/${ned.invite_token}/photo`, jpegOnly(300 * 1024))).status, 413);
+assert.equal((await rawCall('PUT', `/api/join/${ned.invite_token}/photo`, jpegOnly())).status, 204);
+assert.equal((await join('POST', ned.invite_token, { response: 'yes', nickname: ' Neddy ' })).data.nickname, 'Neddy');
+assert.equal((await person('Ned')).has_photo, 1, 'the photo is attached to that person');
+assert.equal((await api('PUT', `rsvp/${ned.id}`, { status: 'declined' })).status, 200);
+assert.equal((await rawCall('PUT', `/api/join/${ned.invite_token}/photo`, jpegOnly())).status, 409, 'no photos once declined');
+assert.equal((await api('POST', 'wipe')).data.participants.length, 0);
 
 console.log('ok');

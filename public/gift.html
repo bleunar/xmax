@@ -102,7 +102,8 @@
   .dots i:nth-child(2) { animation-delay: .2s; }
   .dots i:nth-child(3) { animation-delay: .4s; }
   /* Reveals: cream lettering with a hard drop shadow in the paper's dark tone, gold labels. */
-  .theme-reveal { --shadow: #04291c; }
+  .theme-reveal { --shadow: #04291c; align-items: center; text-align: center; }
+  .theme-reveal .huge { max-width: 100%; }
   .nick-reveal { --shadow: #4a000c; }
   .theme-reveal .kicker, .nick-reveal .kicker { color: var(--gold); text-shadow: 0 2px 8px #0008; }
   .theme-reveal .huge, .nick-reveal .huge { color: var(--cream); text-shadow: 0 .05em 0 var(--shadow), 0 .1em .3em #0007; }
@@ -129,15 +130,12 @@
   }
 
   .schemer { font-size: clamp(5rem, min(30vw, 26vh), 16rem); line-height: 1; filter: drop-shadow(0 .08em .12em #0009); }
-  .face { display: block; animation: scheme 2.4s ease-in-out infinite; }
-  .hands { position: absolute; left: 50%; bottom: -.14em; translate: -50% 0; display: flex; font-size: .48em; }
-  .hands span { display: inline-block; animation: rub .26s ease-in-out infinite alternate; }
-  .hands span + span { margin-left: -.3em; animation-direction: alternate-reverse; }
-  /* Dropped-in images (public/img/schemers/) replace the emoji. Shown as stickers so images
-     with or without a transparent background both look intentional on the dark slide. */
-  .schemer .sticker { display: none; }
-  .schemer.has-img .sticker { display: block; animation: scheme 2.4s ease-in-out infinite; }
-  .schemer.has-img .face, .schemer.has-img .hands { display: none; }
+  /* The partner's photo, as a wobbling sticker (initials if they have no photo). */
+  .schemer .sticker { display: block; animation: scheme 2.4s ease-in-out infinite; }
+  .schemer img.sticker { object-fit: cover; }
+  .schemer .initials-box { display: none; place-items: center; font-size: .55em; width: 2.73em; height: 2.73em; /* = 1.5em of the parent, like the photo */ font-weight: 900; color: var(--cream); background: radial-gradient(circle at 30% 25%, #1b6b47, var(--green-deep)); }
+  html.nophoto .schemer img { display: none; }
+  html.nophoto .schemer .initials-box { display: grid; }
   .sticker { width: 1.5em; height: 1.5em; object-fit: contain; background: #fff; border-radius: .16em; padding: .05em; box-shadow: 0 .04em .14em #000a; }
 
   /* Summary card: a cream gift card with a gold ribbon edge, matching the intro's tag. */
@@ -179,11 +177,6 @@
     .burst { left: calc(min(50vh, 38%) / 2 + 3%); top: 50%; }
   }
 
-  .who { display: flex; align-items: center; gap: clamp(12px, 2vw, 22px); }
-  .mini { position: relative; flex: none; display: grid; place-items: center; width: clamp(64px, min(16vw, 11vh), 120px); aspect-ratio: 1; border-radius: 50%; overflow: hidden; border: 4px solid var(--gold); background: radial-gradient(circle at 30% 25%, #1b6b47, var(--green-deep)); color: var(--cream); font-size: clamp(1.4rem, 4vh, 2.4rem); font-weight: 900; box-shadow: 0 4px 14px #0005; }
-  .mini img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  html.nophoto .mini img { display: none; }
-  html:not(.nophoto) .mini b { display: none; }
   .aka { font-weight: 600; color: #5b4a3a; font-size: clamp(.95rem, 2.2vh, 1.25rem); overflow-wrap: anywhere; }
   .event { display: grid; gap: clamp(8px, 1.6vh, 14px); margin: 0; padding-top: clamp(10px, 2vh, 18px); border-top: 2px dashed #b3001b33; }
   .event dt { font-weight: 800; text-transform: uppercase; letter-spacing: .08em; font-size: clamp(.68rem, 1.5vh, .9rem); color: var(--pine); }
@@ -290,7 +283,6 @@
   <section class="slide theme-reveal paper-plaid" data-dur="5000">
     <div class="snow" aria-hidden="true"></div>
     <h1 class="huge pop" style="--d: .3s" data-k="theme"></h1>
-    <p class="kicker rise">Your gift theme</p>
   </section>
 
   <section class="slide tease nick-tease night-red" data-dur="3000">
@@ -310,7 +302,6 @@
         <i class="shine"></i>
       </div>
       <div class="caption">
-        <small class="label">Your person</small>
         <h1 class="huge letters" data-k="nickname" data-delay="3.6"></h1>
         <p class="fullname" data-k="name"></p>
       </div>
@@ -323,25 +314,20 @@
     <div class="snow" aria-hidden="true"></div>
     <div class="end">
       <div class="schemer pop" aria-hidden="true">
-        <span class="face">😏</span>
-        <span class="hands"><span>🫱</span><span>🫲</span></span>
-        <img class="sticker" alt="">
+        <img class="sticker" data-photo alt="">
+        <span class="sticker initials-box" data-k="initials"></span>
       </div>
       <div class="summary">
         <div class="card pop" style="--d: .25s">
-          <div class="who">
-            <span class="mini"><img data-photo alt=""><b data-k="initials" aria-hidden="true"></b></span>
-            <div>
-              <small>Your person</small>
-              <div class="val" data-k="nickname"></div>
-              <div class="aka" data-k="name"></div>
-            </div>
+          <div>
+            <div class="val" data-k="nickname"></div>
+            <div class="aka" data-k="name"></div>
           </div>
           <div><small>Your theme</small><div class="val" data-k="theme"></div></div>
           <dl class="event">
-            <div data-ev="venue"><dt>📍 Venue</dt><dd></dd></div>
-            <div data-ev="date"><dt>📅 Date</dt><dd></dd></div>
-            <div data-ev="price"><dt>💰 Minimum gift price</dt><dd></dd></div>
+            <div data-ev="venue"><dt>Venue</dt><dd></dd></div>
+            <div data-ev="date"><dt>Date</dt><dd></dd></div>
+            <div data-ev="price"><dt>Minimum gift price</dt><dd></dd></div>
           </dl>
         </div>
         <p class="kicker rise" style="--d: .5s">PS: di nyo pag sugid kay doc 🤫</p>
@@ -418,25 +404,6 @@ function confetti() {
   }));
 }
 
-// Images dropped into public/img/schemers/ (listed by scripts/schemers.mjs). Empty means emoji.
-let schemers = [];
-fetch('/img/schemers/index.json')
-  .then((r) => (r.ok ? r.json() : []))
-  .then((files) => {
-    schemers = files.map((f) => `/img/schemers/${encodeURIComponent(f)}`);
-    for (const src of schemers) new Image().src = src; // preload, so the finale appears instantly
-  })
-  .catch(() => {});
-const pick = (list) => list[Math.floor(Math.random() * list.length)];
-
-// One random schemer per page load: Next, Replay and arrow keys keep it; a refresh reshuffles.
-let hero = null;
-function schemer() {
-  const box = document.querySelector('.schemer');
-  box.classList.toggle('has-img', schemers.length > 0);
-  if (schemers.length) box.querySelector('.sticker').src = hero ??= pick(schemers);
-}
-
 // Endless snowfall. Bigger flakes are blurrier and fall faster, for depth. Negative delays start them mid-fall.
 function snow() {
   for (const box of $$('.snow')) {
@@ -480,7 +447,6 @@ function go(n) {
   if (last) {
     bars.at(-1).className = 'done';
     confetti();
-    schemer();
     snow();
     if (!preview && !reported) {
       reported = true;

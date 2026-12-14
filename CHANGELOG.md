@@ -12,6 +12,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- The invitation email is redesigned: a plain white card with a red top edge, a short greeting, one "Open my assignment" button and a copyable fallback link. It has no emoji, and neither does the subject ("Your gift exchange assignment").
+- The final slide shows the partner's photo (their initials if they have none) instead of a random image or the scheming emoji. The card no longer repeats the photo or the "Your person" label. It starts with their nickname and name, and the Venue, Date and Minimum gift price labels have no emoji.
+- The random finale images are no longer used. `public/img/schemers/` and `scripts/schemers.mjs` are left in place but do nothing useful, and the folder can be deleted.
+
 - The controller is simpler and dark-only. It has no emoji, no light theme and no separate step bar:
   - one narrow column of five numbered steps (Participants, Gift themes, Event details, Draw, Send), where each number turns green when done and amber when it needs attention;
   - exclusions moved into the Draw step, where they belong;
@@ -50,6 +54,13 @@ All notable changes to this project are documented here. The format follows [Kee
 - `npm test` also covers the controller and gift API against a real SQLite database with the migrations, concurrent sends, dense draws and the response headers. It needs Node 22.15 or newer.
 
 ### Added
+
+- Invitations. Add people by name and email and press **Send invitations**. Each person gets a private link to a short page (`/join/<token>`) where they answer yes or no, in the same Christmas style as the reveal. Only people who say yes are drawn.
+  - Each person shows their answer in the controller (not invited yet, invited, confirmed, declined). **Send invitations** and **Remind** email only the right people, with the same protection against double-sending as the assignment emails.
+  - Answers are final for the invitee. The admin can confirm, decline or reopen anyone, and gets a nickname prompt when confirming someone without one.
+  - Drawing is refused while anyone is still waiting. Answers and invitations close once a draw exists. Themes are counted against confirmed people only.
+  - Two settings, both off by default: let invitees choose their own nickname, and let them upload their own photo.
+  - People added with *Already confirmed* skip the invitation and go straight into the draw, so existing exchanges work as before. Migration `0004_rsvp.sql` marks everyone already in the database as confirmed.
 
 - Event details (venue, date, optional time, minimum gift price): a new card in the controller, a new **Event** step, and a block on the last slide of every reveal. Sending is blocked until venue, date and price are set. They can be edited after sending.
 - A photo for each participant. Upload one from the participants table (the browser crops, shrinks and strips location data), and it is shown to their giver in the reveal. Only the giver's own link can load it. Migration `0003_event_photos.sql`.

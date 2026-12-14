@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Gift exchange invitation</title>
+<style>
+  :root { --cream: #fff8e7; --berry: #7a0012; --red: #b3001b; --gold: #f5c542; --pine: #0f5132; --ink: #2a1a14; --muted: #6b5a4f; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+    background: radial-gradient(ellipse at 50% 120%, #1b6b47, #06251c 62%) fixed; color: var(--ink); }
+  [hidden] { display: none !important; }
+  .card { width: min(480px, 100%); padding: 28px 24px 24px; border-radius: 16px; border-top: 6px solid var(--gold); background: var(--cream); box-shadow: 0 20px 60px #0009; }
+  .label { margin: 0 0 6px; color: var(--pine); font-size: .78rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+  h1 { margin: 0 0 12px; color: var(--berry); font-size: clamp(1.5rem, 6vw, 1.9rem); line-height: 1.2; letter-spacing: -.02em; }
+  p { margin: 0 0 14px; }
+  .muted { color: var(--muted); font-size: .92rem; }
+  .event { display: grid; gap: 10px; margin: 18px 0; padding: 14px 0; border-block: 2px dashed #b3001b33; }
+  .event dt { color: var(--pine); font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .event dd { margin: 2px 0 0; color: var(--berry); font-size: 1.05rem; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 18px 0 4px; padding: 0; border: 0; }
+  .choices label { position: relative; }
+  .choices input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+  .choices span { display: grid; place-items: center; min-height: 52px; padding: 8px 10px; border: 2px solid #d9c9a8; border-radius: 10px; background: #fff; color: var(--ink); font-weight: 700; text-align: center; }
+  .choices input:checked + span { border-color: var(--red); background: var(--red); color: #fff; }
+  .choices input:focus-visible + span { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+  .field { display: grid; gap: 6px; margin-top: 16px; font-size: .9rem; font-weight: 700; color: var(--ink); }
+  .field small { color: var(--muted); font-weight: 400; }
+  input[type=text], input[type=file] { width: 100%; min-height: 46px; padding: 10px 12px; border: 2px solid #d9c9a8; border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-weight: 400; }
+  input[type=text]:focus-visible { outline: none; border-color: var(--red); }
+  input[type=file] { padding: 9px 10px; }
+  .btn { width: 100%; min-height: 50px; margin-top: 20px; border: 0; border-radius: 10px; background: var(--red); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+  .btn:hover:not(:disabled) { background: #960016; }
+  .btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .btn:disabled { opacity: .55; cursor: wait; }
+  .error { margin: 14px 0 0; color: #9b1c12; font-weight: 600; }
+  .done { margin: 0 0 14px; font-size: 1.05rem; }
+</style>
+</head>
+<body>
+<main class="card" aria-live="polite">
+  <p id="loading" class="muted">Loading...</p>
+
+  <section id="problem" hidden>
+    <p class="label">Gift exchange</p>
+    <h1 id="problem-title"></h1>
+    <p id="problem-text"></p>
+  </section>
+
+  <section id="answered" hidden>
+    <p class="label">Gift exchange</p>
+    <h1 id="answered-title"></h1>
+    <p id="answered-text" class="done"></p>
+    <dl class="event" data-event-copy></dl>
+    <p class="muted">Your answer is final. If you need to change it, please contact the organizer.</p>
+  </section>
+
+  <section id="ask" hidden>
+    <p class="label">Gift exchange</p>
+    <h1 id="ask-title"></h1>
+    <p>You're invited to a gift exchange. Please let us know if you're joining.</p>
+    <dl class="event" id="event"></dl>
+    <form id="form" novalidate>
+      <fieldset class="choices">
+        <legend class="label" style="margin-bottom: 8px">Are you joining?</legend>
+        <label><input type="radio" name="response" value="yes"><span>Yes, I'm in</span></label>
+        <label><input type="radio" name="response" value="no"><span>I can't make it</span></label>
+      </fieldset>
+      <div id="yes-fields" hidden>
+        <label class="field" id="nickname-field" hidden>Your nickname
+          <input type="text" name="nickname" maxlength="80" autocomplete="off">
+          <small>This is the name the person who draws you will see.</small>
+        </label>
+        <label class="field" id="photo-field" hidden>Your photo (optional)
+          <input type="file" name="photo" accept="image/*">
+          <small>The person who draws you will see it when they find out.</small>
+        </label>
+      </div>
+      <p id="error" class="error" role="alert" hidden></p>
+      <button class="btn" id="submit" type="submit">Send my answer</button>
+      <p class="muted" style="margin: 12px 0 0">Your answer is final, so please choose carefully.</p>
+    </form>
+  </section>
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const token = decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() ?? '');
+let info;
+
+const show = (id) => { for (const s of ['#loading', '#problem', '#answered', '#ask']) $(s).hidden = s !== id; };
+const problem = (title, text) => { $('#problem-title').textContent = title; $('#problem-text').textContent = text; show('#problem'); };
+
+// Venue, date and minimum price. Anything left blank is skipped.
+function eventRows(e) {
+  const rows = [];
+  if (e?.venue) rows.push(['Venue', e.venue]);
+  if (e?.date) {
+    const when = new Date(`${e.date}T${e.time || '00:00'}:00`);
+    rows.push(['Date', when.toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) +
+      (e.time ? ` at ${when.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })}` : '')]);
+  }
+  if (e?.min_price !== null && e?.min_price !== undefined) rows.push(['Minimum gift price', `${e.currency ?? ''}${Number(e.min_price).toLocaleString('en-PH')}`]);
+  return rows;
+}
+function fillEvent(dl, e) {
+  const rows = eventRows(e);
+  dl.hidden = !rows.length;
+  dl.replaceChildren(...rows.map(([k, v]) => {
+    const wrap = document.createElement('div');
+    const dt = Object.assign(document.createElement('dt'), { textContent: k });
+    const dd = Object.assign(document.createElement('dd'), { textContent: v });
+    wrap.append(dt, dd);
+    return wrap;
+  }));
+}
+
+function render(d) {
+  info = d;
+  const first = d.name.trim().split(/\s+/)[0];
+  if (d.status === 'confirmed') {
+    $('#answered-title').textContent = `You're in, ${first}.`;
+    $('#answered-text').textContent = 'Thanks for confirming. You will get your assignment by email once the draw is done.';
+    fillEvent($('#answered .event'), d.event);
+    return show('#answered');
+  }
+  if (d.status === 'declined') {
+    $('#answered-title').textContent = `Thanks for letting us know, ${first}.`;
+    $('#answered-text').textContent = "We've noted that you can't make it.";
+    $('#answered .event').hidden = true;
+    return show('#answered');
+  }
+  if (d.closed) return problem('Sign-ups are closed', 'The draw has already been made. Please contact the organizer.');
+
+  $('#ask-title').textContent = `Hi ${first}, are you joining?`;
+  fillEvent($('#event'), d.event);
+  $('#nickname-field').hidden = !d.allow_nickname;
+  $('#photo-field').hidden = !d.allow_photo;
+  if (d.allow_nickname) $('#form [name=nickname]').value = d.nickname ?? first;
+  show('#ask');
+}
+
+for (const r of document.querySelectorAll('[name=response]')) {
+  r.addEventListener('change', () => {
+    const yes = $('[name=response]:checked').value === 'yes';
+    $('#yes-fields').hidden = !yes || !(info.allow_nickname || info.allow_photo);
+    $('#error').hidden = true;
+  });
+}
+
+// Square-crops (a little above centre, where faces usually are), shrinks to at most 480px and re-encodes as JPEG.
+// Re-encoding also drops EXIF data such as GPS location.
+async function toJpeg(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const side = Math.min(bmp.width, bmp.height);
+  const size = Math.min(480, side);
+  const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size });
+  canvas.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) * 0.25, side, side, 0, 0, size, size);
+  for (const quality of [0.85, 0.7, 0.55]) {
+    const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', quality));
+    if (blob && blob.size <= 280 * 1024) return blob;
+  }
+  throw new Error('too large');
+}
+
+const fail = (text) => { $('#error').textContent = text; $('#error').hidden = false; $('#submit').disabled = false; };
+const api = `/api/join/${encodeURIComponent(token)}`;
+
+$('#form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const choice = $('[name=response]:checked')?.value;
+  if (!choice) return fail('Please choose yes or no.');
+  const nickname = $('#form [name=nickname]').value.trim();
+  if (choice === 'yes' && info.allow_nickname && !nickname) return fail('Please choose a nickname.');
+  $('#submit').disabled = true;
+  $('#error').hidden = true;
+  try {
+    const file = $('#form [name=photo]').files[0];
+    if (choice === 'yes' && info.allow_photo && file) {
+      let blob;
+      try { blob = await toJpeg(file); } catch { return fail('That file could not be used as a photo. Try a JPEG or PNG image.'); }
+      const up = await fetch(`${api}/photo`, { method: 'PUT', body: blob });
+      if (!up.ok) return fail((await up.json().catch(() => ({}))).error ?? 'The photo could not be uploaded.');
+    }
+    const res = await fetch(api, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ response: choice, nickname: choice === 'yes' ? nickname : undefined }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return fail(data.error ?? 'Something went wrong. Please try again.');
+    render(data);
+  } catch {
+    fail('Could not reach the server. Please check your connection and try again.');
+  }
+});
+
+(async () => {
+  try {
+    const res = await fetch(api);
+    const data = await res.json();
+    if (!res.ok) return problem('This link is not valid', data.error ?? 'Please check the link in your email.');
+    render(data);
+  } catch {
+    problem('Something went wrong', 'Please reload the page.');
+  }
+})();
+</script>
+</body>
+</html>

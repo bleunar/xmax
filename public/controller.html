@@ -31,6 +31,8 @@
   .status.warn { color: var(--warn); }
   .status.bad, .state.failed { color: var(--bad); }
   .state.sent { color: var(--info); }
+  .state.confirmed { color: var(--ok); }
+  .state.declined { color: var(--faint); }
 
   main { display: grid; gap: 16px; padding-top: 24px; padding-bottom: 64px; }
   .notice { margin: 0; padding: 12px 16px; border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 10px; background: var(--surface); }
@@ -75,15 +77,27 @@
 
   /* Participants */
   .list { margin: 0; padding: 0; list-style: none; }
-  .person { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1.2fr) 170px; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .person { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1.2fr) 250px; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
   .person:first-child { padding-top: 0; }
   .who strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
   .who span, .email { color: var(--muted); font-size: .88rem; overflow-wrap: anywhere; }
-  .row-actions { display: flex; justify-content: flex-end; gap: 2px; }
+  .row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; }
+  .person.declined .who, .person.declined .email { opacity: .55; }
+  .email .state { display: flex; margin-top: 2px; }
+  .nonick { color: var(--faint); font-style: italic; }
   .avatar { position: relative; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; overflow: hidden; border: 1px dashed var(--line-strong); border-radius: 50%; background: var(--raised); color: var(--muted); font-size: .78rem; font-weight: 700; cursor: pointer; }
   .avatar.has { border: 1px solid var(--line); }
   .avatar:hover { border-color: var(--accent); color: var(--text); }
   .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+  /* Invitations */
+  .invite-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .invite-bar .link { margin-left: auto; }
+  .settings { display: grid; gap: 8px; margin-top: 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }
+  .settings strong { font-size: .85rem; font-weight: 600; }
+  .check { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: .9rem; cursor: pointer; }
+  .check input { width: 16px; height: 16px; min-width: 16px; padding: 0; accent-color: var(--accent); }
+  .add .check { flex: 1 1 100%; }
 
   /* Themes and exclusions */
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -142,6 +156,8 @@
     .wrap { padding: 0 14px; }
     .sec { padding: 16px; }
     .sec-body { padding-left: 0; }
+    .sec-head { grid-template-columns: auto minmax(0, 1fr); }
+    .sec-head .meta { grid-column: 2; margin-top: -4px; white-space: normal; }
     h1 span { display: none; }
     .person { grid-template-columns: 40px minmax(0, 1fr) auto; } /* phones: the email drops under the name */
     .person .email { grid-column: 2; grid-row: 2; margin-top: -8px; }
@@ -184,13 +200,25 @@
     </div>
     <div class="sec-body">
       <ul id="participants" class="list"></ul>
-      <p id="participants-empty" class="empty" hidden>No participants yet.</p>
+      <p id="participants-empty" class="empty" hidden>No participants yet. Add people below, then send them invitations.</p>
       <form id="add-participant" class="add setup">
         <input name="name" placeholder="Name" aria-label="Name" maxlength="80" required>
         <input name="nickname" placeholder="Nickname" aria-label="Nickname" maxlength="80" required>
         <input name="email" type="email" placeholder="Email" aria-label="Email" maxlength="254" required>
         <button class="btn primary">Add</button>
+        <label class="check"><input type="checkbox" name="confirmed"> Already confirmed (don't send them an invitation)</label>
       </form>
+      <div class="invite-bar" id="invite-bar">
+        <button id="invite" class="btn primary">Send invitations</button>
+        <button id="remind" class="btn">Send reminder</button>
+        <a class="link" href="/join/demo" target="_blank" rel="noopener">Preview the invitation page</a>
+      </div>
+      <p id="invite-hint" class="desc" style="margin-top: 8px" hidden></p>
+      <div class="settings">
+        <strong>What invitees can do on the invitation page</strong>
+        <label class="check"><input type="checkbox" id="allow-nickname"> Choose their own nickname</label>
+        <label class="check"><input type="checkbox" id="allow-photo"> Upload their own photo</label>
+      </div>
     </div>
   </section>
 
@@ -199,7 +227,7 @@
       <span class="num" aria-hidden="true">2</span>
       <div>
         <h2 id="h-themes">Gift themes</h2>
-        <p class="desc">One per participant. Each giver gets one at random.</p>
+        <p class="desc">One per confirmed participant. Each giver gets one at random.</p>
       </div>
       <span class="meta" id="tcount"></span>
     </div>
@@ -363,6 +391,8 @@ const removeChip = (path, label) => h('button', {
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const initials = (s) => [...s.trim()].slice(0, 2).join('').toUpperCase();
 
+const confirmedOf = (st) => st.participants.filter((p) => p.rsvp === 'confirmed');
+
 function picker(list, value, label, onchange, name) {
   const sel = h('select', { className: 'lockable', onchange, ariaLabel: name },
     ...list.map((x) => h('option', { value: x.id, textContent: label(x) })));
@@ -382,7 +412,7 @@ function assignmentRow(a) {
     act('PUT', `assignments/${a.giver_id}`, { receiver_id: a.receiver_id, theme_id: a.theme_id, [key]: Number(e.target.value) });
   return h('tr', {},
     h('td', { textContent: a.giver_name }),
-    h('td', {}, picker(S.participants, a.receiver_id, (p) => `${p.name} (${p.nickname})`, update('receiver_id'), `${a.giver_name} gives to`)),
+    h('td', {}, picker(confirmedOf(S), a.receiver_id, (p) => `${p.name} (${p.nickname})`, update('receiver_id'), `${a.giver_name} gives to`)),
     h('td', {}, picker(S.themes, a.theme_id, (t) => t.label, update('theme_id'), `${a.giver_name}'s theme`)),
     h('td', {}, stateOf(a), !a.sent_at && a.send_error ? h('div', { className: 'err', textContent: a.send_error }) : ''),
     h('td', { className: 'end' }, h('a', { className: 'preview', href: `/gift/${a.token}#preview`, target: '_blank', textContent: 'Preview' })));
@@ -420,6 +450,23 @@ filePicker.onchange = async () => {
   }
 };
 
+function answer(p) {
+  if (p.rsvp === 'confirmed') return ['confirmed', 'Confirmed'];
+  if (p.rsvp === 'declined') return ['declined', 'Declined'];
+  if (p.invite_error) return ['failed', 'Invitation failed'];
+  return p.invited_at ? ['sent', 'Invited, waiting'] : ['', 'Not invited yet'];
+}
+
+// Marks someone confirmed or declined, or reopens their answer. Confirming needs a nickname.
+function setAnswer(p, status) {
+  let nickname;
+  if (status === 'confirmed' && !p.nickname) {
+    nickname = prompt(`Nickname for ${p.name}? This is what their giver will see.`)?.trim();
+    if (!nickname) return;
+  }
+  return act('PUT', `rsvp/${p.id}`, { status, nickname });
+}
+
 // Photos stay editable after sending, so these buttons are not .lockable.
 function personRow(p) {
   const avatar = h('button', {
@@ -427,23 +474,29 @@ function personRow(p) {
     title: p.has_photo ? `Change ${p.name}'s photo` : `Add a photo of ${p.name}`,
     ariaLabel: p.has_photo ? `Change ${p.name}'s photo` : `Add a photo of ${p.name}`,
     onclick: () => { photoFor = p.id; filePicker.click(); },
-  }, p.has_photo ? h('img', { src: `/controller/api/photos/${p.id}?v=${encodeURIComponent(p.photo_v)}`, alt: '', loading: 'lazy' }) : initials(p.nickname));
+  }, p.has_photo ? h('img', { src: `/controller/api/photos/${p.id}?v=${encodeURIComponent(p.photo_v)}`, alt: '', loading: 'lazy' }) : initials(p.nickname || p.name));
+  const link = (text, label, onclick, extra = '') => h('button', { className: `link ${extra}`.trim(), type: 'button', textContent: text, ariaLabel: `${label} ${p.name}`, onclick });
   const actions = h('div', { className: 'row-actions' });
-  if (p.has_photo) {
-    actions.append(h('button', { className: 'link', type: 'button', textContent: 'Remove photo', ariaLabel: `Remove ${p.name}'s photo`, onclick: () => act('DELETE', `photos/${p.id}`) }));
+  if (p.rsvp === 'pending') {
+    actions.append(link('Confirm', 'Confirm', () => setAnswer(p, 'confirmed'), 'lockable'), link('Decline', 'Decline', () => setAnswer(p, 'declined'), 'lockable'));
+  } else {
+    actions.append(link('Reopen', 'Reopen the answer of', () => setAnswer(p, 'pending'), 'lockable'));
   }
-  actions.append(h('button', { className: 'link danger lockable', type: 'button', textContent: 'Remove', ariaLabel: `Remove ${p.name}`, onclick: () => act('DELETE', `participants/${p.id}`) }));
-  return h('li', { className: 'person' }, avatar,
-    h('div', { className: 'who' }, h('strong', { textContent: p.name }), h('span', { textContent: p.nickname })),
-    h('div', { className: 'email', textContent: p.email }),
+  if (p.has_photo) actions.append(h('button', { className: 'link', type: 'button', textContent: 'Remove photo', ariaLabel: `Remove ${p.name}'s photo`, onclick: () => act('DELETE', `photos/${p.id}`) }));
+  actions.append(link('Remove', 'Remove', () => act('DELETE', `participants/${p.id}`), 'danger lockable'));
+  const [kind, label] = answer(p);
+  return h('li', { className: `person ${p.rsvp}` }, avatar,
+    h('div', { className: 'who' }, h('strong', { textContent: p.name }), p.nickname ? h('span', { textContent: p.nickname }) : h('span', { className: 'nonick', textContent: 'No nickname yet' })),
+    h('div', { className: 'email' }, p.email, h('div', { className: `state ${kind}`, textContent: label, title: p.invite_error ?? '' })),
     actions);
 }
 
 // Each section's number shows its step: done (green), needs attention (amber), or the next one to do (outlined).
 function renderSteps(s, sent) {
-  const people = s.participants.length;
+  const people = confirmedOf(s).length;
+  const waiting = s.participants.filter((p) => p.rsvp === 'pending').length;
   const state = {
-    participants: people >= 2 ? 'done' : '',
+    participants: people >= 2 && !waiting ? 'done' : '',
     themes: people >= 2 && s.themes.length === people ? 'done' : s.themes.length && s.themes.length !== people ? 'attention' : '',
     event: eventReady(s.event) ? 'done' : Object.values(s.event).some((v) => v !== null) ? 'attention' : '',
     draw: s.assignments.length ? (s.warnings.length ? 'attention' : 'done') : '',
@@ -476,16 +529,36 @@ function render(s) {
   renderSteps(s, sent);
 
   // 1. Participants
-  meta('#pcount', s.participants.length ? plural(s.participants.length, 'person', 'people') : '');
+  const confirmed = confirmedOf(s);
+  const waiting = s.participants.filter((p) => p.rsvp === 'pending');
+  const declined = s.participants.filter((p) => p.rsvp === 'declined');
+  const uninvited = waiting.filter((p) => !p.invited_at).length;
+  const invited = waiting.length - uninvited;
+  meta('#pcount', s.participants.length
+    ? [`${confirmed.length} confirmed`, waiting.length && `${waiting.length} waiting`, declined.length && `${declined.length} declined`].filter(Boolean).join(', ')
+    : '', waiting.length ? 'warn' : confirmed.length ? 'ok' : '');
   $('#participants').replaceChildren(...s.participants.map(personRow));
   $('#participants-empty').hidden = s.participants.length > 0;
-  const noPhoto = s.participants.filter((p) => !p.has_photo).length;
-  $('#photo-hint').textContent = 'The nickname is what their giver sees. Click a circle to add a photo' +
-    (s.participants.length && noPhoto ? ` (${noPhoto} without one yet).` : '.');
+  const noPhoto = confirmed.filter((p) => !p.has_photo).length;
+  $('#photo-hint').textContent = (s.settings.allow_nickname ? 'People can choose their own nickname, which their giver sees.' : 'The nickname is what their giver sees.') +
+    ' Click a circle to add a photo' + (confirmed.length && noPhoto ? ` (${noPhoto} confirmed without one yet).` : '.');
+  const closed = total > 0;
+  $('#invite-bar').hidden = !s.participants.length;
+  $('#invite').textContent = `Send invitations${uninvited ? ` (${uninvited})` : ''}`;
+  $('#invite').disabled = !uninvited || closed;
+  $('#remind').textContent = invited ? `Remind ${invited} ${invited === 1 ? 'person' : 'people'}` : 'Send reminder';
+  $('#remind').disabled = !invited || closed;
+  const hint = $('#invite-hint');
+  hint.hidden = !s.participants.length || !(closed || waiting.length);
+  hint.textContent = closed ? 'Invitations and answers are closed while a draw exists. Reset the draw to reopen them.'
+    : `${waiting.length} ${waiting.length === 1 ? 'person has' : 'people have'} not answered yet. The draw can start once everyone has answered.`;
+  $('#allow-nickname').checked = s.settings.allow_nickname;
+  $('#allow-photo').checked = s.settings.allow_photo;
+  updateAddForm();
 
   // 2. Themes
-  const themesOk = s.themes.length > 0 && s.themes.length === s.participants.length;
-  meta('#tcount', s.themes.length || s.participants.length ? `${s.themes.length} of ${s.participants.length}` : '', s.themes.length ? (themesOk ? 'ok' : 'warn') : '');
+  const themesOk = s.themes.length > 0 && s.themes.length === confirmed.length;
+  meta('#tcount', s.themes.length || confirmed.length ? `${s.themes.length} of ${confirmed.length}` : '', s.themes.length ? (themesOk ? 'ok' : 'warn') : '');
   $('#themes').replaceChildren(...s.themes.map((t) => h('li', { className: 'chip' }, t.label, removeChip(`themes/${t.id}`, t.label))));
   $('#themes-empty').hidden = s.themes.length > 0;
 
@@ -504,9 +577,9 @@ function render(s) {
   }));
   $('#exclusions').hidden = !s.exclusions.length;
   for (const field of ['a', 'b']) {
-    $(`#add-exclusion [name=${field}]`).replaceChildren(...s.participants.map((p) => h('option', { value: p.id, textContent: p.name })));
+    $(`#add-exclusion [name=${field}]`).replaceChildren(...s.participants.filter((p) => p.rsvp !== 'declined').map((p) => h('option', { value: p.id, textContent: p.name })));
   }
-  $('#add-exclusion [name=b]').selectedIndex = Math.min(1, s.participants.length - 1); // not the same person as the first picker
+  $('#add-exclusion [name=b]').selectedIndex = Math.min(1, $('#add-exclusion [name=b]').options.length - 1); // not the same person as the first picker
   meta('#dcount', total ? plural(total, 'assignment', 'assignments') : '', total ? (s.warnings.length ? 'warn' : 'ok') : '');
   $('#warnings').hidden = !s.warnings.length;
   $('#warnings ul').replaceChildren(...s.warnings.map((w) => h('li', { textContent: w })));
@@ -548,7 +621,37 @@ $('#event').addEventListener('submit', async (e) => {
   const r = await act('PUT', 'event', Object.fromEntries(new FormData(e.target)));
   if (r?.ok) show('Event details saved.', 'ok');
 });
-onSubmit('#add-participant', 'participants');
+// A nickname is optional for an invitee when they are allowed to choose their own.
+function updateAddForm() {
+  const form = $('#add-participant');
+  const optional = Boolean(S?.settings.allow_nickname) && !form.elements.confirmed.checked;
+  form.elements.nickname.required = !optional;
+  form.elements.nickname.placeholder = optional ? 'Nickname (optional)' : 'Nickname';
+}
+$('#add-participant').elements.confirmed.addEventListener('change', updateAddForm);
+$('#add-participant').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  const r = await act('POST', 'participants', { name: f.name, nickname: f.nickname, email: f.email, rsvp: f.confirmed ? 'confirmed' : 'pending' });
+  if (r?.ok) { e.target.reset(); updateAddForm(); e.target.querySelector('input')?.focus(); }
+});
+
+const saveSettings = () => act('PUT', 'settings', { allow_nickname: $('#allow-nickname').checked, allow_photo: $('#allow-photo').checked });
+$('#allow-nickname').onchange = saveSettings;
+$('#allow-photo').onchange = saveSettings;
+
+async function sendInvites(remind) {
+  const list = S.participants.filter((p) => p.rsvp === 'pending' && Boolean(p.invited_at) === remind);
+  const what = remind ? 'reminder' : 'invitation';
+  if (!confirm(`Send ${list.length} ${what}${list.length === 1 ? '' : 's'} by email now?`)) return;
+  const r = await act('POST', 'invite', { remind });
+  if (!r?.ok) return;
+  const failed = r.data.participants.filter((p) => p.invite_error && p.rsvp === 'pending').length;
+  if (failed) show(`${failed} email${failed === 1 ? '' : 's'} failed. Hover the red status to see why, then try again.`, 'bad');
+  else show(`${what[0].toUpperCase()}${what.slice(1)}${list.length === 1 ? '' : 's'} sent.`, 'ok');
+}
+$('#invite').onclick = () => sendInvites(false);
+$('#remind').onclick = () => sendInvites(true);
 onSubmit('#add-theme', 'themes');
 onSubmit('#add-exclusion', 'exclusions', { clear: false });
 onSubmit('#stage', 'stage', {

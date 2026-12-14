@@ -9,12 +9,41 @@ The page is a single column of five numbered steps, in dark mode: Participants, 
 - Messages and errors pop up at the top of the screen. Success messages fade on their own. Click an error to dismiss it.
 - **Reset or delete** sits at the very bottom, away from the everyday buttons.
 
-## 1. Participants
+## 1. Participants and invitations
+
+There are two ways to build the list, and you can mix them:
+
+- **Invite people** (the default). Add each person's name and email, then press **Send invitations**. They get an email with a private link to a short page where they answer **Yes, I'm in** or **I can't make it**. Only people who say yes are drawn.
+- **Add people as already confirmed.** Tick *Already confirmed* before pressing **Add**. No email is sent, and they go straight into the draw. Use this for people who already told you yes.
+
+Each person shows one of these answers under their email:
+
+| Answer | Meaning |
+|---|---|
+| Not invited yet | Added, but no invitation sent yet |
+| Invited, waiting | Invitation sent, no answer yet |
+| Confirmed | Said yes (or you confirmed for them) |
+| Declined | Said no (or you declined for them). Not drawn |
+| Invitation failed | Gmail rejected the email. Hover the status to see why |
+
+What you can do:
+
+- **Send invitations** emails everyone who hasn't been invited. **Remind *n* people** emails only people who were invited but haven't answered. Neither sends anything twice by accident.
+- **Confirm**, **Decline** and **Reopen** change a person's answer for them, for example when someone replies by text. Reopen clears an answer, so they can answer again from the same link. Confirming asks for a nickname if they don't have one.
+- **Preview the invitation page** shows the page with sample data.
+- An answer is **final** for the invitee: reopening their link only shows what they chose. You are the only one who can change it.
+- **The draw waits for everyone.** While anyone is still waiting, drawing is refused. Confirm, decline or remove them first.
+- **Answers close once a draw exists.** The invitation page then says sign-ups are closed. Reset the draw to reopen them.
+
+**What invitees can do** (two settings under the list, both off by default):
+
+- *Choose their own nickname.* Off: you type each nickname when you add the person, and the invitation page only asks yes or no. On: you can leave the nickname empty, and the page asks for one (prefilled with what you typed or their first name).
+- *Upload their own photo.* Off: only you can add photos. On: the page offers an optional photo, with the same cropping and location stripping as below.
 
 Add each person with:
 
 - **Name**: shown in the controller and in the greeting of their own email ("Hi Ana!"). Their giver never sees it.
-- **Nickname**: what their giver sees as the headline of the reveal. Their full name appears under it.
+- **Nickname**: what their giver sees as the headline of the reveal. Their full name appears under it. Required, unless invitees may choose their own.
 - **Photo** (optional but recommended): click the circle next to a name and pick a picture, or take one on a phone. The photo is shown to their giver when the partner is revealed. Without one, the reveal shows their initials instead. The picture is cropped to a square, shrunk and stripped of location data in your browser before it is uploaded. Photos can be changed or removed at any time, even after sending, and **Remove photo** next to the person takes it off.
 - **Email**: where their link is sent. Each email can appear only once.
 
@@ -24,7 +53,7 @@ To fix a typo, click **Remove** next to the person and add them again.
 
 ## 2. Gift themes
 
-Add exactly as many themes as there are participants. The counter shows "*x* of *n*": green when it matches, amber when it doesn't. Each giver gets one theme at random, and each theme is used once.
+Add exactly as many themes as there are confirmed participants. The counter shows "*x* of *n*": green when it matches, amber when it doesn't. Each giver gets one theme at random, and each theme is used once.
 
 ## 3. Event details
 
@@ -77,19 +106,6 @@ To change something after sending, such as someone dropping out:
 
 1. Click **Reset draw**, in *Reset or delete* at the bottom of the page. This deletes all assignments, and **every link already sent stops working**.
 2. Make your changes, then draw and send again. Everyone gets a new link.
-
-## Custom finale images
-
-The last slide of the reveal shows a scheming face next to the summary card. By default it's the 😏 emoji. To use your own pictures:
-
-1. Put image files in `public/img/schemers/`. Any name works. Allowed formats are PNG, GIF (animated is fine), WebP, JPG and SVG.
-2. Commit and push. The deploy (`npm run deploy`) lists the folder. Each time someone opens their link, one image is picked at random, and it stays the same until they refresh the page.
-
-Notes:
-
-- Images are framed as a white rounded sticker, so they look intentional whether or not the background is transparent. Square images around 256–512 px look best.
-- To check locally, run `npm run dev` again after adding files. The folder is listed only at startup.
-- Only use images you have the right to publish. Many "scheming emoticon" pictures online are paid stock art.
 
 ## 7. Cleaning up
 

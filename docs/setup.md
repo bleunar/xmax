@@ -86,7 +86,7 @@ Leave `/gift/*` and `/api/gift/*` public. Participants don't log in.
 npm run deploy
 ```
 
-This lists the finale images in `public/img/schemers/`, creates the tables in the production database, and deploys the Worker. Give the new hostname a minute or two for DNS and the certificate.
+This creates the tables in the production database, and deploys the Worker. Give the new hostname a minute or two for DNS and the certificate.
 
 Then commit the edited `wrangler.jsonc` and push. It contains no secrets: the database id, hostname and AUD tag are identifiers, not credentials.
 
@@ -113,7 +113,7 @@ In the Cloudflare dashboard, go to **Workers & Pages → xchange → Settings �
 - **Build command**: leave empty
 - **Deploy command**: `npm run deploy`
 
-From then on, every push to `main` deploys, including new finale images and new database migrations. The build uses the Node version in `.node-version`, which is new enough for the self-check that runs before each deploy.
+From then on, every push to `main` deploys, including new database migrations. The build uses the Node version in `.node-version`, which is new enough for the self-check that runs before each deploy.
 
 `npm run deploy` matters here. With plain `npx wrangler deploy`, the image list isn't generated, so the reveal falls back to the 😏 emoji, and new migrations aren't applied.
 
@@ -129,7 +129,7 @@ Do these once after the first deploy:
 Before the real event, run a **rehearsal**:
 
 1. Add yourself twice, with two addresses you own (for example a work address and your Gmail), plus two themes. Give one of them a photo, and fill in the event details.
-2. Draw, then **Send to everyone**. Both emails should arrive, and each link should show the right theme and nickname.
+2. Press **Send invitations**, open one invitation email and answer yes (add a photo and nickname if you turned those settings on), and mark the other one confirmed in the controller. Then draw, then **Send to everyone**. Both emails should arrive, and each link should show the right theme and nickname.
 3. Watch one reveal to the end. Its status turns **Opened** in the controller.
 4. Finish with **Delete all data**, so the real event starts clean.
 
@@ -155,5 +155,4 @@ To run a new exchange later, open the controller and use **Delete all data**, th
 | Deploy fails because the hostname **already has DNS records** | Something else already uses that exact hostname. Delete its DNS record in the Cloudflare dashboard, or choose another hostname in step 3. |
 | Deploy fails with `database_id` errors | `REPLACE_WITH_D1_ID` is still in `wrangler.jsonc`, or the id is from another account. Redo step 2. |
 | Workers Builds log shows a permission error on `d1 migrations apply` | Give the build's API token D1 edit permission. Alternatively, set the deploy command to `npx wrangler deploy` and run `npx wrangler d1 migrations apply xchange --remote` yourself whenever a migration is added. |
-| The finale shows the 😏 emoji instead of your images | The deploy didn't run `npm run deploy`, so `img/schemers/index.json` is missing. Locally, restart `npm run dev` after adding images. |
 | `npm run dev` says the port is in use | Another dev server is still running. Stop it, or run `npx wrangler dev --port 8788`. |

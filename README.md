@@ -4,7 +4,8 @@ A small gift exchange (Secret Santa) app that runs entirely on Cloudflare.
 
 An admin lists the participants and a set of gift themes ("something red", "something small", …) and draws who gives to whom. Then they email everyone a private link. Each link opens a full-screen, story-style Christmas reveal: a wrapped present that unwraps into the giver's theme, then the nickname of the person they're buying for.
 
-- **Controller** (`/controller`): an admin-only dashboard behind Cloudflare Access. Manage participants (with photos), themes, exclusions and the event details (venue, date, minimum price), draw (random or one big loop), adjust assignments, then send and track who has opened their reveal.
+- **Controller** (`/controller`): an admin-only dashboard behind Cloudflare Access. Invite people by email and see who is joining, manage participants (with photos), themes, exclusions and the event details (venue, date, minimum price), draw (random or one big loop), adjust assignments, then send and track who has opened their reveal.
+- **Invitation page** (`/join/<token>`): a private link per person to answer "are you joining?", and optionally choose a nickname and add a photo.
 - **Gift page** (`/gift/<token>`): one unguessable link per participant. It works on every visit, on phones, tablets and desktops.
 
 **Setting it up?** Follow [docs/setup.md](docs/setup.md). It goes from zero to a deployed app in 8 steps, with a checklist and troubleshooting.
@@ -62,8 +63,8 @@ src/assign.js         Draw algorithm (random / single cycle) and rule checks
 src/smtp.js           Minimal SMTP client (implicit TLS) and MIME builder
 public/controller.html  Admin UI
 public/gift.html      Reveal page
-public/img/schemers/  Drop your own finale images here (random pick per reveal)
-scripts/schemers.mjs  Lists that folder at dev/deploy time
+public/img/schemers/  Unused: the page no longer shows these (safe to delete)
+scripts/schemers.mjs  Lists that folder at dev/deploy time (unused)
 migrations/           D1 schema
 test.js               Self-check: node test.js
 ```
