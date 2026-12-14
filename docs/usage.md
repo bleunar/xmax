@@ -2,15 +2,18 @@
 
 Everything happens on one page: `https://<your-host>/controller`.
 
-The header shows where you are. The status badge says *Setting up*, *Draw staged, not sent* or *Sent x of n*. Below it, the step tracker (Participants → Themes → Draw → Send) highlights the next step. A step gets a ✓ when it's done, or a **!** when it needs attention, such as a theme count that doesn't match, warnings in the draw or a failed email. Messages and errors pop up at the top of the screen. Click one to dismiss it.
+The header shows where you are. The status badge says *Setting up*, *Draw staged, not sent* or *Sent x of n*. Below it, the step tracker (Participants → Themes → Event → Draw → Send) highlights the next step. A step gets a ✓ when it's done, or a **!** when it needs attention, such as a theme count that doesn't match, warnings in the draw or a failed email. Messages and errors pop up at the top of the screen. Click one to dismiss it.
 
 ## 1. Participants
 
 Add each person with:
 
 - **Name**: shown in the controller and in the greeting of their own email ("Hi Ana! 🎄"). Their giver never sees it.
-- **Nickname**: what their giver sees. This is the only identity the reveal shows.
+- **Nickname**: what their giver sees as the headline of the reveal. Their full name appears under it.
+- **Photo** (optional but recommended): click the circle next to a name and pick a picture, or take one on a phone. The photo is shown to their giver when the partner is revealed. Without one, the reveal shows their initials instead. The picture is cropped to a square, shrunk and stripped of location data in your browser before it is uploaded. Photos can be changed or removed at any time, even after sending, and the **×** next to the circle removes it.
 - **Email**: where their link is sent. Each email can appear only once.
+
+Only the person who drew someone ever sees that person's photo.
 
 To fix a typo, remove the person with **×** and add them again.
 
@@ -18,11 +21,15 @@ To fix a typo, remove the person with **×** and add them again.
 
 Add exactly as many themes as there are participants. The counter shows "*x* / *n*": green when it matches, red when it doesn't. Each giver gets one theme at random, and each theme is used once.
 
-## 3. Exclusions (optional)
+## 3. Event details
+
+Fill in the **venue**, the **date**, an optional **time** and the **minimum gift price**, then press **Save**. They appear on the last slide of every reveal. **Send to everyone** stays disabled until venue, date and price are set. You can still change them after sending: reveals always show the latest values.
+
+## 4. Exclusions (optional)
 
 Pick two people who should never draw each other, such as a couple or housemates. This works in both directions.
 
-## 4. Draw
+## 5. Draw
 
 Pick the assignment type with the **Random / Single cycle** switch and click **Draw**:
 
@@ -41,7 +48,7 @@ The draw is **staged**. Nothing is sent yet, and you can:
 
 Changing participants, themes or exclusions discards the staged draw, so you must draw again.
 
-## 5. Test, then send
+## 6. Test, then send
 
 1. **Send test email to me** sends one sample to your Gmail address. It links to a demo reveal, so you can check how it looks and that it doesn't land in spam.
 2. **Send to everyone** emails each person their own link, after you confirm.
@@ -55,11 +62,11 @@ Totals (sent, opened, failed) appear above the assignments, and the *Status* col
 | ✓ Opened | The participant watched their reveal to the end |
 | ✕ Failed | Gmail rejected it. The error under the badge says why, such as a mistyped address |
 
-If any emails failed, the button changes to **Retry *n* unsent**. It only sends to people who haven't been sent an email yet. Nobody gets a duplicate.
+If any emails failed, the button changes to **Retry *n* unsent**. It only sends to people who haven't been sent an email yet. Nobody gets a duplicate, even if you click twice or have two tabs open: a second send is refused while the first is running. The one exception is a dropped connection at the very moment an email is accepted, which can leave that person marked failed, so a retry emails them again.
 
 "Opened" is set when the reveal reaches its last slide, not when the email or link is first loaded. Mail scanners and link previews therefore don't trigger it.
 
-## 6. After sending
+## 7. After sending
 
 Once any email is sent, setup is **locked**. You can't edit participants, themes, exclusions or assignments, so nobody's assignment changes behind their back.
 
@@ -81,6 +88,6 @@ Notes:
 - To check locally, run `npm run dev` again after adding files. The folder is listed only at startup.
 - Only use images you have the right to publish. Many "scheming emoticon" pictures online are paid stock art.
 
-## 7. Cleaning up
+## 8. Cleaning up
 
 **Delete all data** removes all participants, emails, themes, exclusions and assignments. Use it once the exchange is over. It cannot be undone.

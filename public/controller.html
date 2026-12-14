@@ -119,11 +119,28 @@
   #toast.bad { background: #b42318; color: #fff; } /* fixed: the dark theme's --bad is a light pink */
   #toast.ok { background: var(--primary); color: var(--on-primary); }
 
+  /* Participant photos */
+  td.photo { width: 1%; white-space: nowrap; }
+  .avatar { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 2px solid var(--line); border-radius: 50%; overflow: hidden; background: var(--bg); color: var(--muted); font-weight: 700; cursor: pointer; }
+  .avatar:hover:not(:disabled) { border-color: var(--primary); }
+  .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .avatar.empty-photo { border-style: dashed; }
+  .photo-tools { display: flex; align-items: center; gap: 6px; }
+  .photo-tools .x { width: 22px; height: 22px; font-size: .9rem; }
+
+  /* Event details */
+  .event-form { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); align-items: end; }
+  .event-form label { display: grid; gap: 4px; font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .event-form input { font-size: .95rem; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text); }
+  .event-form .wide { grid-column: span 2; }
+  @media (max-width: 600px) { .event-form .wide { grid-column: auto; } }
+  .send-hint { margin: 0 0 14px; color: var(--bad); font-size: .88rem; font-weight: 600; }
+
   @media (max-width: 600px) {
     .wrap { padding: 0 12px; }
     .card { padding: 16px 14px; }
-    .participants td:nth-child(2) { display: none; }
-    .participants th:nth-child(2) { display: none; }
+    .participants td:nth-child(3) { display: none; }
+    .participants th:nth-child(3) { display: none; }
     .participants td.name::after { content: attr(data-nick); display: block; color: var(--muted); font-size: .82rem; }
     .steps li { min-width: 0; flex-direction: column; gap: 4px; padding: 6px 2px; font-size: .72rem; text-align: center; }
     /* Each assignment becomes a small card: giver + preview, then the two pickers, then the status. */
@@ -151,8 +168,9 @@
     <ol class="steps" id="steps">
       <li data-step="participants"><span class="n">1</span>Participants</li>
       <li data-step="themes"><span class="n">2</span>Themes</li>
-      <li data-step="draw"><span class="n">3</span>Draw</li>
-      <li data-step="send"><span class="n">4</span>Send</li>
+      <li data-step="event"><span class="n">3</span>Event</li>
+      <li data-step="draw"><span class="n">4</span>Draw</li>
+      <li data-step="send"><span class="n">5</span>Send</li>
     </ol>
   </div>
 </header>
@@ -164,11 +182,11 @@
     <section class="card" aria-labelledby="h-participants">
       <div class="card-head">
         <h2 id="h-participants">Participants <span id="pcount" class="count">0</span></h2>
-        <p class="hint">The nickname is what their giver sees.</p>
+        <p class="hint" id="photo-hint">The nickname is what their giver sees. Tap a circle to add a photo.</p>
       </div>
       <div class="table-wrap">
         <table class="participants">
-          <thead><tr><th>Name</th><th>Nickname</th><th>Email</th><th><span class="sr">Remove</span></th></tr></thead>
+          <thead><tr><th><span class="sr">Photo</span></th><th>Name</th><th>Nickname</th><th>Email</th><th><span class="sr">Remove</span></th></tr></thead>
           <tbody id="participants"></tbody>
         </table>
       </div>
@@ -211,6 +229,20 @@
     </div>
   </div>
 
+  <section class="card" aria-labelledby="h-event">
+    <div class="card-head">
+      <h2 id="h-event">Event details <span id="ecount" class="count">0 / 3</span></h2>
+      <p class="hint">Shown on the last slide of every reveal. You can still change them after sending.</p>
+    </div>
+    <form id="event" class="event-form">
+      <label class="wide">Venue<input name="venue" maxlength="120" placeholder="e.g. Casa de Santa, Main Street"></label>
+      <label>Date<input name="date" type="date"></label>
+      <label>Time <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span><input name="time" type="time"></label>
+      <label>Minimum gift price<input name="min_price" type="number" min="0" max="9999999" step="1" inputmode="numeric" placeholder="e.g. 500"></label>
+      <button class="btn primary">Save</button>
+    </form>
+  </section>
+
   <section class="card" aria-labelledby="h-draw">
     <div class="card-head">
       <h2 id="h-draw">Draw</h2>
@@ -240,6 +272,7 @@
       <div class="card-head">
         <h2 id="h-send">Send</h2>
       </div>
+      <p id="send-hint" class="send-hint" hidden>Fill in the venue, date and minimum price in Event details before sending.</p>
       <p class="hint" style="margin-bottom: 14px">Everyone gets an email with their own private reveal link. Send yourself a test first to check how it looks.</p>
       <div class="actions">
         <button id="send" class="btn primary big">Send to everyone</button>
@@ -286,8 +319,8 @@ async function act(method, path, body) {
   try {
     const res = await fetch(`/controller/api/${path}`, {
       method,
-      headers: { 'content-type': 'application/json' },
-      body: body && JSON.stringify(body),
+      headers: body instanceof Blob ? {} : { 'content-type': 'application/json' },
+      body: body instanceof Blob ? body : body && JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
     if (res.ok) { show(''); render(data); } else show(data.error, 'bad');
@@ -328,15 +361,61 @@ function assignmentRow(a) {
     h('td', { className: 'act' }, h('a', { className: 'preview', href: `/gift/${a.token}#preview`, target: '_blank', textContent: 'Preview ↗' })));
 }
 
+const eventReady = (e) => Boolean(e.venue && e.date && e.min_price !== null);
+
+// Square-crops (a little above centre, where faces usually are), shrinks to at most 480px and re-encodes as JPEG.
+// Re-encoding also drops EXIF data such as GPS location.
+async function toJpeg(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const side = Math.min(bmp.width, bmp.height);
+  const size = Math.min(480, side);
+  const canvas = Object.assign(document.createElement('canvas'), { width: size, height: size });
+  canvas.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) * 0.25, side, side, 0, 0, size, size);
+  for (const quality of [0.85, 0.7, 0.55]) {
+    const blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', quality));
+    if (blob && blob.size <= 280 * 1024) return blob;
+  }
+  throw new Error('too large');
+}
+
+const picker_ = h('input', { type: 'file', accept: 'image/*', hidden: true });
+document.body.append(picker_);
+let photoFor = null;
+picker_.onchange = async () => {
+  const file = picker_.files[0];
+  picker_.value = '';
+  if (!file || photoFor === null) return;
+  try {
+    show('Preparing photo…');
+    const blob = await toJpeg(file);
+    await act('PUT', `photos/${photoFor}`, blob);
+  } catch {
+    show('That file could not be used as a photo. Try a JPEG or PNG image.', 'bad');
+  }
+};
+
+function photoCell(p) {
+  const initials = p.nickname.trim().slice(0, 2).toUpperCase();
+  const avatar = h('button', {
+    className: `avatar ${p.has_photo ? '' : 'empty-photo'}`, type: 'button',
+    title: p.has_photo ? `Change ${p.name}'s photo` : `Add a photo for ${p.name}`, ariaLabel: `Photo of ${p.name}`,
+    onclick: () => { photoFor = p.id; picker_.click(); },
+  }, p.has_photo ? h('img', { src: `/controller/api/photos/${p.id}?v=${encodeURIComponent(p.photo_v)}`, alt: '', loading: 'lazy' }) : initials);
+  const tools = h('div', { className: 'photo-tools' }, avatar);
+  if (p.has_photo) tools.append(h('button', { className: 'x', type: 'button', textContent: '×', title: `Remove ${p.name}'s photo`, ariaLabel: `Remove ${p.name}'s photo`, onclick: () => act('DELETE', `photos/${p.id}`) }));
+  return h('td', { className: 'photo' }, tools);
+}
+
 function renderSteps(s, sent) {
   const people = s.participants.length;
   const state = {
     participants: people >= 2 ? 'done' : '',
     themes: people >= 2 && s.themes.length === people ? 'done' : s.themes.length && s.themes.length !== people ? 'attention' : '',
+    event: eventReady(s.event) ? 'done' : Object.values(s.event).some((v) => v !== null) ? 'attention' : '',
     draw: s.assignments.length ? (s.warnings.length ? 'attention' : 'done') : '',
     send: s.assignments.length && sent === s.assignments.length ? 'done' : s.assignments.some((a) => a.send_error) ? 'attention' : '',
   };
-  const current = ['participants', 'themes', 'draw', 'send'].find((k) => state[k] !== 'done') ?? 'send';
+  const current = ['participants', 'themes', 'event', 'draw', 'send'].find((k) => state[k] !== 'done') ?? 'send';
   document.querySelectorAll('#steps li').forEach((li, i) => {
     const k = li.dataset.step;
     li.className = `${state[k]} ${k === current ? 'current' : ''}`.trim();
@@ -362,11 +441,14 @@ function render(s) {
   $('#participants').replaceChildren(...s.participants.map((p) => {
     const cell = h('td', { className: 'name', textContent: p.name });
     cell.dataset.nick = p.nickname; // shown under the name on phones, where the nickname column is hidden
-    return h('tr', {}, cell,
+    return h('tr', {}, photoCell(p), cell,
       h('td', { textContent: p.nickname }),
       h('td', { className: 'email', textContent: p.email }),
       h('td', { className: 'act' }, removeButton(`participants/${p.id}`, p.name)));
   }));
+  const noPhoto = s.participants.filter((p) => !p.has_photo).length;
+  $('#photo-hint').textContent = 'The nickname is what their giver sees. Tap a circle to add a photo' +
+    (s.participants.length && noPhoto ? ` (${noPhoto} still without one).` : '.');
   $('#participants-empty').hidden = s.participants.length > 0;
   $('#participants').closest('.table-wrap').hidden = !s.participants.length;
 
@@ -374,6 +456,13 @@ function render(s) {
   Object.assign($('#tcount'), { textContent: `${s.themes.length} / ${s.participants.length}`, className: `count ${s.themes.length ? (themesOk ? 'ok' : 'bad') : ''}` });
   $('#themes').replaceChildren(...s.themes.map((t) => h('li', { className: 'chip' }, t.label, removeButton(`themes/${t.id}`, t.label))));
   $('#themes-empty').hidden = s.themes.length > 0;
+
+  const form = $('#event');
+  if (!form.contains(document.activeElement) || document.activeElement === form.querySelector('button')) {
+    for (const [k, v] of Object.entries(s.event)) form.elements[k].value = v ?? '';
+  }
+  const filled = [s.event.venue, s.event.date, s.event.min_price !== null].filter(Boolean).length;
+  Object.assign($('#ecount'), { textContent: `${filled} / 3`, className: `count ${filled === 3 ? 'ok' : filled ? 'bad' : ''}` });
 
   $('#xcount').textContent = s.exclusions.length;
   $('#exclusions').replaceChildren(...s.exclusions.map((e) => {
@@ -400,7 +489,8 @@ function render(s) {
   $('#draw-btn').textContent = s.assignments.length ? 'Draw again' : 'Draw';
 
   for (const el of document.querySelectorAll('.setup :is(input, select, button), .lockable')) el.disabled = s.locked;
-  $('#send').disabled = !s.assignments.length || sent === s.assignments.length;
+  $('#send').disabled = !s.assignments.length || sent === s.assignments.length || !eventReady(s.event);
+  $('#send-hint').hidden = eventReady(s.event) || sent === s.assignments.length;
   const unsent = s.assignments.length - sent;
   $('#send').textContent = !s.locked ? 'Send to everyone' : unsent ? `Retry ${unsent} unsent` : 'All sent ✓';
 }
@@ -423,6 +513,11 @@ function onSubmit(id, path, { clear = true, before } = {}) {
     if (r?.ok && clear) { e.target.reset(); e.target.querySelector('input')?.focus(); }
   });
 }
+$('#event').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const r = await act('PUT', 'event', Object.fromEntries(new FormData(e.target)));
+  if (r?.ok) show('Event details saved', 'ok');
+});
 onSubmit('#add-participant', 'participants');
 onSubmit('#add-theme', 'themes');
 onSubmit('#add-exclusion', 'exclusions', { clear: false });

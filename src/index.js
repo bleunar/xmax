@@ -6,42 +6,90 @@ const json = (data, status = 200) => Response.json(data, { status });
 const fail = (error, status = 400) => json({ error }, status);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
-const DEMO = { giver: 'You', nickname: 'Mystery Elf', theme: 'Something red' };
+const MAX = { name: 80, nickname: 80, email: 254, label: 120 };
+const MAX_PHOTO = 300 * 1024;
+const DEMO = {
+  giver: 'You', nickname: 'Mystery Elf', name: 'Juan Dela Cruz', theme: 'Something red',
+  photo: '/api/gift/demo/photo',
+  event: { venue: 'Casa de Santa, Main Street', date: '2026-12-20', time: '18:00', min_price: 500 },
+};
+const eventReady = (e) => Boolean(e?.venue && e.event_date && e.min_price !== null && e.min_price !== undefined);
+const toB64 = (u8) => {
+  let out = '';
+  for (let i = 0; i < u8.length; i += 0x8000) out += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+  return btoa(out);
+};
+const jpeg = (data, version) => new Response(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)), {
+  headers: { 'content-type': 'image/jpeg', 'cache-control': version ? 'private, max-age=86400' : 'private, no-cache' },
+});
+
+const SECURITY_HEADERS = {
+  'Referrer-Policy': 'no-referrer',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Content-Security-Policy':
+    "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+};
 
 export default {
   async fetch(req, env) {
-    const url = new URL(req.url);
-    try {
-      if (url.pathname.startsWith('/gift/')) return env.ASSETS.fetch(new Request(new URL('/gift', url)));
-      const g = url.pathname.match(/^\/api\/gift\/([\w-]+)(\/opened)?$/);
-      if (g) return await gift(env, req.method, g[1], Boolean(g[2]));
-      if (url.pathname.startsWith('/controller/api/')) {
-        if (!(await isAdmin(req, env))) return fail('Forbidden', 403);
-        return await controller(req, env, url);
-      }
-      return new Response('Not found', { status: 404 });
-    } catch (e) {
-      return fail(e.message, 500);
-    }
+    const res = await route(req, env);
+    const out = new Response(res.body, res);
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
+    return out;
   },
 };
 
-async function gift(env, method, token, opened) {
-  if (opened) {
-    if (method !== 'POST') return fail('Method not allowed', 405);
+async function route(req, env) {
+  const url = new URL(req.url);
+  try {
+    if (url.pathname.startsWith('/gift/')) return await env.ASSETS.fetch(new Request(new URL('/gift', url)));
+    const g = url.pathname.match(/^\/api\/gift\/([\w-]+)(\/opened|\/photo)?$/);
+    if (g) return await gift(env, req, g[1], g[2]);
+    if (url.pathname.startsWith('/controller/api/')) {
+      if (!(await isAdmin(req, env))) return fail('Forbidden', 403);
+      return await controller(req, env, url);
+    }
+    return new Response('Not found', { status: 404 });
+  } catch (e) {
+    console.error(e);
+    return fail('Something went wrong on the server.', 500);
+  }
+}
+
+async function gift(env, req, token, sub) {
+  if (sub === '/opened') {
+    if (req.method !== 'POST') return fail('Method not allowed', 405);
     // Only counts after the real send, so admin previews don't mark it opened.
     await env.DB.prepare(
       "UPDATE assignments SET opened_at = COALESCE(opened_at, datetime('now')) WHERE token = ? AND sent_at IS NOT NULL",
     ).bind(token).run();
     return new Response(null, { status: 204 });
   }
-  if (token === 'demo') return json(DEMO);
+  if (sub === '/photo') {
+    if (token === 'demo') return env.ASSETS.fetch(new Request(new URL('/img/demo-avatar.svg', req.url)));
+    // The photo belongs to the receiver, and is only reachable through the giver's own token.
+    const row = await env.DB.prepare(
+      `SELECT ph.data, ph.updated_at FROM assignments a JOIN photos ph ON ph.participant_id = a.receiver_id WHERE a.token = ?`,
+    ).bind(token).first();
+    return row ? jpeg(row.data, row.updated_at) : fail('No photo', 404);
+  }
+  const currency = env.CURRENCY ?? '₱';
+  if (token === 'demo') return json({ ...DEMO, event: { ...DEMO.event, currency } });
   const row = await env.DB.prepare(
-    `SELECT g.name AS giver, r.nickname, t.label AS theme FROM assignments a
+    `SELECT g.name AS giver, r.nickname, r.name, t.label AS theme, ph.updated_at AS photo_v FROM assignments a
      JOIN participants g ON g.id = a.giver_id JOIN participants r ON r.id = a.receiver_id JOIN themes t ON t.id = a.theme_id
+     LEFT JOIN photos ph ON ph.participant_id = r.id
      WHERE a.token = ?`,
   ).bind(token).first();
-  return row ? json(row) : fail('This gift link is not valid anymore.', 404);
+  if (!row) return fail('This gift link is not valid anymore.', 404);
+  const e = (await env.DB.prepare('SELECT venue, event_date, event_time, min_price FROM event WHERE id = 1').first()) ?? {};
+  const { photo_v, ...rest } = row;
+  return json({
+    ...rest,
+    photo: photo_v ? `/api/gift/${token}/photo?v=${encodeURIComponent(photo_v)}` : null,
+    event: { venue: e.venue ?? null, date: e.event_date ?? null, time: e.event_time ?? null, min_price: e.min_price ?? null, currency },
+  });
 }
 
 // Defense in depth behind Cloudflare Access: verify the Access JWT, so a gap in the
@@ -51,14 +99,18 @@ const decode = (s) => JSON.parse(new TextDecoder().decode(b64url(s)));
 let certs = null;
 
 async function isAdmin(req, env) {
-  if (env.DEV_NO_AUTH === 'true') return true;
+  // Cloudflare adds cf-ray to every real request, and clients cannot remove it. `wrangler dev` does not add it,
+  // and rewrites the host to the route's custom domain, so the host cannot be used here. A stray DEV_NO_AUTH in
+  // production therefore does nothing.
+  if (env.DEV_NO_AUTH === 'true' && !req.headers.has('cf-ray')) return true;
   try {
     const [h, p, s] = (req.headers.get('Cf-Access-Jwt-Assertion') ?? '').split('.');
     const header = decode(h);
     const claims = decode(p);
     if (header.alg !== 'RS256') return false;
     if (claims.iss !== `https://${env.ACCESS_TEAM_DOMAIN}`) return false;
-    if (![claims.aud].flat().includes(env.ACCESS_AUD) || claims.exp * 1000 < Date.now()) return false;
+    if (![claims.aud].flat().includes(env.ACCESS_AUD) || !(claims.exp * 1000 > Date.now())) return false;
+    if (claims.nbf && claims.nbf * 1000 > Date.now() + 60000) return false;
     const keys = async (fresh) => {
       if (fresh || !certs) certs = (await (await fetch(`https://${env.ACCESS_TEAM_DOMAIN}/cdn-cgi/access/certs`)).json()).keys;
       return certs.find((k) => k.kid === header.kid);
@@ -74,15 +126,18 @@ async function isAdmin(req, env) {
 
 async function state(db) {
   const all = async (sql) => (await db.prepare(sql).all()).results;
-  const [participants, themes, exclusions, assignments] = await Promise.all([
-    all('SELECT * FROM participants ORDER BY name'),
+  const [participants, themes, exclusions, assignments, event] = await Promise.all([
+    all(`SELECT p.*, ph.participant_id IS NOT NULL AS has_photo, ph.updated_at AS photo_v FROM participants p
+         LEFT JOIN photos ph ON ph.participant_id = p.id ORDER BY p.name`),
     all('SELECT * FROM themes ORDER BY id'),
     all('SELECT a, b FROM exclusions'),
     all(`SELECT a.*, g.name AS giver_name, g.email, r.name AS receiver_name, r.nickname AS receiver_nickname, t.label AS theme
          FROM assignments a JOIN participants g ON g.id = a.giver_id JOIN participants r ON r.id = a.receiver_id
          JOIN themes t ON t.id = a.theme_id ORDER BY g.name`),
+    all('SELECT venue, event_date AS date, event_time AS time, min_price FROM event WHERE id = 1'),
   ]);
   return {
+    event: event[0] ?? { venue: null, date: null, time: null, min_price: null },
     participants,
     themes,
     exclusions,
@@ -120,6 +175,8 @@ async function controller(req, env, url) {
   const q = (sql, ...args) => db.prepare(sql).bind(...args);
   const [, , , resource, id, id2] = url.pathname.split('/'); // /controller/api/<resource>/<id>/<id2>
   const route = `${req.method} ${resource}`;
+  for (const part of [id, id2]) if (part !== undefined && !/^\d+$/.test(part)) return fail('Invalid id');
+  if (resource === 'photos') return await photos(req, db, id);
   const body = req.method === 'GET' ? {} : await req.json().catch(() => ({}));
   const s = await state(db);
   if (s.locked && SETUP.includes(route)) return fail('Emails were already sent. Reset the draw first.', 409);
@@ -132,7 +189,8 @@ async function controller(req, env, url) {
 
     case 'POST participants': {
       const [name, nickname, email] = [text(body.name), text(body.nickname), text(body.email).toLowerCase()];
-      if (!name || !nickname || !EMAIL.test(email)) return fail('Name, nickname and a valid email are required');
+      if (!name || !nickname || !EMAIL.test(email) || email.length > MAX.email) return fail('Name, nickname and a valid email are required');
+      if (name.length > MAX.name || nickname.length > MAX.nickname) return fail(`Names can be at most ${MAX.name} characters`);
       if (s.participants.some((p) => p.email === email)) return fail('That email is already in the list');
       await db.batch([unstage, q('INSERT INTO participants (name, nickname, email) VALUES (?, ?, ?)', name, nickname, email)]);
       break;
@@ -144,6 +202,7 @@ async function controller(req, env, url) {
     case 'POST themes': {
       const label = text(body.label);
       if (!label) return fail('Theme is required');
+      if (label.length > MAX.label) return fail(`Themes can be at most ${MAX.label} characters`);
       await db.batch([unstage, q('INSERT INTO themes (label) VALUES (?)', label)]);
       break;
     }
@@ -176,9 +235,30 @@ async function controller(req, env, url) {
       ]);
       break;
     }
-    case 'PUT assignments':
-      await q('UPDATE assignments SET receiver_id = ?, theme_id = ? WHERE giver_id = ?', Number(body.receiver_id), Number(body.theme_id), Number(id)).run();
+    case 'PUT event': {
+      // Saving a partial form is fine; sending is blocked until venue, date and price are all set.
+      const [venue, date, time] = [text(body.venue), text(body.date), text(body.time)];
+      const price = text(body.min_price);
+      if (venue.length > MAX.label) return fail(`The venue can be at most ${MAX.label} characters`);
+      if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)))) return fail('That date is not valid');
+      if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return fail('That time is not valid');
+      if (price && !/^\d{1,7}$/.test(price)) return fail('The minimum price must be a whole number, 0 or more');
+      await q(
+        `INSERT INTO event (id, venue, event_date, event_time, min_price) VALUES (1, ?, ?, ?, ?)
+         ON CONFLICT (id) DO UPDATE SET venue = excluded.venue, event_date = excluded.event_date,
+           event_time = excluded.event_time, min_price = excluded.min_price`,
+        venue || null, date || null, time || null, price ? Number(price) : null,
+      ).run();
       break;
+    }
+    case 'PUT assignments': {
+      const [receiver, theme] = [Number(body.receiver_id), Number(body.theme_id)];
+      if (!s.assignments.some((a) => a.giver_id === Number(id))) return fail('No such assignment', 404);
+      if (!s.participants.some((p) => p.id === receiver)) return fail('Unknown receiver');
+      if (!s.themes.some((t) => t.id === theme)) return fail('Unknown theme');
+      await q('UPDATE assignments SET receiver_id = ?, theme_id = ? WHERE giver_id = ?', receiver, theme, Number(id)).run();
+      break;
+    }
 
     case 'POST test-email': {
       let error = null;
@@ -188,16 +268,28 @@ async function controller(req, env, url) {
     }
     case 'POST send': {
       if (!s.assignments.length) return fail('Draw assignments first');
+      if (!eventReady({ ...s.event, event_date: s.event.date })) return fail('Set the event venue, date and minimum price first');
       if (s.warnings.length && !body.force) return json({ error: 'The draw has warnings', warnings: s.warnings }, 409);
-      // ponytail: no server-side lock against two concurrent sends (the UI blocks double clicks);
-      // add a "sending" flag row if more than one admin ever uses the controller.
-      const todo = s.assignments.filter((a) => !a.sent_at);
-      await send(env, todo.map((a) => message(a, `${url.origin}/gift/${a.token}`)), (m, e) =>
-        (e
-          ? q('UPDATE assignments SET send_error = ? WHERE giver_id = ?', e, m.giver_id)
-          : q("UPDATE assignments SET sent_at = datetime('now'), send_error = NULL WHERE giver_id = ?", m.giver_id)
-        ).run(),
-      );
+      // Claim the unsent rows first. A second simultaneous send claims nothing and is refused, so nobody
+      // gets two emails. A claim older than 5 minutes counts as abandoned (the Worker died mid-send).
+      const claim = crypto.randomUUID();
+      await q(
+        `UPDATE assignments SET sending_by = ?, sending_at = datetime('now')
+         WHERE sent_at IS NULL AND (sending_at IS NULL OR sending_at < datetime('now', '-5 minutes'))`,
+        claim,
+      ).run();
+      const mine = new Set((await q('SELECT giver_id FROM assignments WHERE sending_by = ?', claim).all()).results.map((r) => r.giver_id));
+      if (!mine.size) return fail('A send is already in progress, or everything was already sent.', 409);
+      try {
+        await send(env, s.assignments.filter((a) => mine.has(a.giver_id)).map((a) => message(a, `${url.origin}/gift/${a.token}`)), (m, e) =>
+          (e
+            ? q('UPDATE assignments SET send_error = ? WHERE giver_id = ?', e, m.giver_id)
+            : q("UPDATE assignments SET sent_at = datetime('now'), send_error = NULL WHERE giver_id = ?", m.giver_id)
+          ).run(),
+        );
+      } finally {
+        await q('UPDATE assignments SET sending_by = NULL, sending_at = NULL WHERE sending_by = ?', claim).run();
+      }
       break;
     }
 
@@ -205,11 +297,35 @@ async function controller(req, env, url) {
       await unstage.run();
       break;
     case 'POST wipe':
-      await db.batch(['assignments', 'exclusions', 'themes', 'participants'].map((t) => q(`DELETE FROM ${t}`)));
+      await db.batch(['assignments', 'exclusions', 'themes', 'photos', 'participants', 'event'].map((t) => q(`DELETE FROM ${t}`)));
       break;
 
     default:
       return fail('Not found', 404);
   }
+  return json(await state(db));
+}
+
+// Photo upload: a raw image/jpeg body (the browser resizes it first). Allowed any time, even after sending.
+async function photos(req, db, id) {
+  if (id === undefined) return fail('Not found', 404);
+  const pid = Number(id);
+  const one = (sql) => db.prepare(sql).bind(pid);
+  if (req.method === 'GET') {
+    const row = await one('SELECT data, updated_at FROM photos WHERE participant_id = ?').first();
+    return row ? jpeg(row.data, row.updated_at) : fail('No photo', 404);
+  }
+  if (req.method === 'PUT') {
+    if (!(await one('SELECT 1 AS ok FROM participants WHERE id = ?').first())) return fail('No such participant', 404);
+    const bytes = new Uint8Array(await req.arrayBuffer());
+    if (bytes.length > MAX_PHOTO) return fail('That photo is too large', 413);
+    if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return fail('Photos must be JPEG images');
+    await db.prepare(
+      `INSERT INTO photos (participant_id, data) VALUES (?, ?)
+       ON CONFLICT (participant_id) DO UPDATE SET data = excluded.data, updated_at = datetime('now')`,
+    ).bind(pid, toB64(bytes)).run();
+  } else if (req.method === 'DELETE') {
+    await one('DELETE FROM photos WHERE participant_id = ?').run();
+  } else return fail('Method not allowed', 405);
   return json(await state(db));
 }

@@ -18,6 +18,8 @@
   // Secrets (wrangler secret put): GMAIL_USER, GMAIL_APP_PASSWORD
   "vars": {
     "ACCESS_TEAM_DOMAIN": "yourteam.cloudflareaccess.com",
-    "ACCESS_AUD": "REPLACE_WITH_ACCESS_AUD_TAG"
+    "ACCESS_AUD": "REPLACE_WITH_ACCESS_AUD_TAG",
+    // Symbol shown before the minimum gift price.
+    "CURRENCY": "₱"
   }
 }

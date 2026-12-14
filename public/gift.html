@@ -106,7 +106,7 @@
   .nick-reveal { --shadow: #4a000c; }
   .theme-reveal .kicker, .nick-reveal .kicker { color: var(--gold); text-shadow: 0 2px 8px #0008; }
   .theme-reveal .huge, .nick-reveal .huge { color: var(--cream); text-shadow: 0 .05em 0 var(--shadow), 0 .1em .3em #0007; }
-  .s4 { align-items: center; }
+  .s4 { align-items: center; justify-content: safe center; overflow-y: auto; }
 
   .kicker { font-size: clamp(1.05rem, min(3.4vw, 3.6vh), 1.5rem); font-weight: 600; max-width: 40ch; }
   .big { font-size: clamp(2.2rem, min(9.5vw, 11vh), 7.5rem); font-weight: 900; line-height: 1; letter-spacing: -.04em; max-width: 16ch; overflow-wrap: anywhere; }
@@ -145,6 +145,57 @@
   .card small { display: block; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; font-size: clamp(.7rem, 1.6vh, .95rem); color: var(--pine); }
   .card .val { font-size: clamp(1.6rem, min(6.5vw, 5.5vh), 3.4rem); font-weight: 900; letter-spacing: -.03em; line-height: 1.05; overflow-wrap: anywhere; }
 
+  /* Partner reveal: a polaroid hangs from twine off the top of the screen. */
+  .nick-reveal { align-items: center; }
+  .spot { position: absolute; inset: 0; z-index: 0; background: radial-gradient(circle at 50% 45%, #ffe9a666, transparent 58%); animation: fade 1.2s ease-out both; }
+  .polaroid { --w: clamp(220px, min(64vw, 44vh), 500px); position: relative; z-index: 1; width: var(--w); padding: calc(var(--w) * .05) calc(var(--w) * .05) calc(var(--w) * .06);
+    background: #fffdf5; color: var(--berry); text-align: center; border-radius: 4px; box-shadow: 0 24px 60px #000a; transform-origin: 50% 0;
+    animation: hang 1.5s cubic-bezier(.3, .7, .3, 1) .2s both, sway 5.5s ease-in-out 1.7s infinite; }
+  .polaroid::before { content: ""; position: absolute; z-index: -1; left: 50%; bottom: 100%; width: 3px; height: 100vh; translate: -50% 0; background: repeating-linear-gradient(180deg, #fff 0 5px, #c8102e 5px 10px); }
+  .polaroid::after { content: ""; position: absolute; left: 50%; top: 0; width: 16px; height: 16px; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #c8102e 70%); box-shadow: 0 1px 3px #0006; }
+  .photo-frame { position: relative; aspect-ratio: 1; overflow: hidden; background: #2a1a14; border-radius: 2px; }
+  .photo, .initials { position: absolute; inset: 0; width: 100%; height: 100%; animation: develop 2.2s ease-out 1.5s both; }
+  .photo { object-fit: cover; }
+  .initials { display: none; place-items: center; font-size: calc(var(--w) * .34); font-weight: 900; color: var(--cream); background: radial-gradient(circle at 30% 25%, #1b6b47, var(--green-deep)); }
+  html.nophoto .photo { display: none; }
+  html.nophoto .initials { display: grid; }
+  .shine { position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, #fffc 50%, transparent 65%); translate: -120% 0; animation: shine 1s ease-in-out 3.5s forwards; }
+  .caption { display: grid; gap: .15em; padding-top: calc(var(--w) * .045); }
+  .nick-reveal .label { font-weight: 800; text-transform: uppercase; letter-spacing: .1em; font-size: clamp(.7rem, calc(var(--w) * .045), 1rem); color: var(--pine); animation: rise .6s ease-out 3.2s both; }
+  .nick-reveal .polaroid .huge { font-size: clamp(1.7rem, calc(var(--w) * .14), 3.6rem); color: var(--berry); text-shadow: none; letter-spacing: -.03em; line-height: 1.05; }
+  .fullname { font-weight: 600; font-size: clamp(.95rem, calc(var(--w) * .065), 1.4rem); color: #5b4a3a; overflow-wrap: anywhere; animation: rise .8s ease-out 4.6s both; }
+  /* Gold ring and sparkles burst out of the photo the moment it is fully developed. */
+  .burst { position: absolute; left: 50%; top: calc(var(--w) * .55); width: 0; height: 0; pointer-events: none; z-index: 2; }
+  .burst::before { content: ""; position: absolute; left: 0; top: 0; width: calc(var(--w) * .5); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; border: 4px solid var(--gold); opacity: 0; animation: ring 1.1s ease-out 3.5s forwards; }
+  .burst i { position: absolute; left: 0; top: 0; width: var(--z); height: var(--z); background: var(--c); opacity: 0; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: spark 1.3s ease-out var(--d) forwards; }
+  /* Short landscape screens (phones on their side): photo beside the names. */
+  @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+    .polaroid { --w: min(72vw, 600px); display: flex; align-items: center; gap: 4%; padding: 3%; }
+    .photo-frame { flex: 0 0 min(50vh, 38%); }
+    .caption { flex: 1; padding: 0; text-align: left; }
+    .nick-reveal .polaroid .huge { font-size: clamp(1.6rem, 7vh, 3rem); }
+    .fullname { font-size: clamp(.9rem, 3.6vh, 1.3rem); }
+    .burst { left: calc(min(50vh, 38%) / 2 + 3%); top: 50%; }
+  }
+
+  .who { display: flex; align-items: center; gap: clamp(12px, 2vw, 22px); }
+  .mini { position: relative; flex: none; display: grid; place-items: center; width: clamp(64px, min(16vw, 11vh), 120px); aspect-ratio: 1; border-radius: 50%; overflow: hidden; border: 4px solid var(--gold); background: radial-gradient(circle at 30% 25%, #1b6b47, var(--green-deep)); color: var(--cream); font-size: clamp(1.4rem, 4vh, 2.4rem); font-weight: 900; box-shadow: 0 4px 14px #0005; }
+  .mini img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  html.nophoto .mini img { display: none; }
+  html:not(.nophoto) .mini b { display: none; }
+  .aka { font-weight: 600; color: #5b4a3a; font-size: clamp(.95rem, 2.2vh, 1.25rem); overflow-wrap: anywhere; }
+  .event { display: grid; gap: clamp(8px, 1.6vh, 14px); margin: 0; padding-top: clamp(10px, 2vh, 18px); border-top: 2px dashed #b3001b33; }
+  .event dt { font-weight: 800; text-transform: uppercase; letter-spacing: .08em; font-size: clamp(.68rem, 1.5vh, .9rem); color: var(--pine); }
+  .event dd { margin: 2px 0 0; font-weight: 800; font-size: clamp(1.05rem, min(4.4vw, 3vh), 1.6rem); line-height: 1.15; overflow-wrap: anywhere; }
+  @media (max-aspect-ratio: 1/1) and (max-height: 720px) { .schemer { display: none; } }
+  @media (max-aspect-ratio: 1/1) { .schemer { font-size: clamp(3.5rem, min(20vw, 13vh), 10rem); } }
+  @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+    .schemer { display: none; }
+    .end, .summary { max-width: 900px; width: 100%; }
+    .card { grid-template-columns: 1fr 1fr; }
+    .event { grid-column: 1 / -1; grid-template-columns: repeat(3, 1fr); }
+  }
+
   .zone { position: absolute; top: 0; bottom: 0; z-index: 2; background: none; border: 0; cursor: pointer; }
   .zone.prev { left: 0; width: 33%; }
   .zone.next { right: 0; width: 67%; }
@@ -164,6 +215,18 @@
   .confetti i { position: absolute; top: -20px; width: 8px; height: 14px; animation: fall linear forwards; }
 
   @keyframes fill { to { width: 100%; } }
+  @keyframes fade { from { opacity: 0; } }
+  /* The polaroid drops in on its twine, bounces and settles at 0deg, where the idle sway takes over. */
+  @keyframes hang { 0% { translate: 0 -110vh; rotate: -10deg; } 55% { translate: 0 3vh; rotate: 6deg; } 75% { translate: 0 -1vh; rotate: -3deg; } 100% { translate: 0 0; rotate: 0deg; } }
+  @keyframes sway { 0%, 100% { rotate: 0deg; } 25% { rotate: 1.6deg; } 75% { rotate: -1.6deg; } }
+  @keyframes develop {
+    from { filter: blur(16px) sepia(1) grayscale(.5) brightness(.45) contrast(.8); scale: 1.12; }
+    70% { filter: blur(2px) sepia(.4) brightness(.9); }
+    to { filter: none; scale: 1; }
+  }
+  @keyframes shine { to { translate: 120% 0; } }
+  @keyframes ring { 0% { scale: .2; opacity: 0; } 10% { opacity: .9; } 100% { scale: 2.6; opacity: 0; } }
+  @keyframes spark { 0% { opacity: 1; translate: 0 0; scale: .2; } 70% { opacity: 1; } 100% { opacity: 0; translate: var(--x) var(--y); scale: 1.2; rotate: var(--r); } }
   @keyframes rise { from { opacity: 0; translate: 0 40px; } }
   @keyframes pop { 0% { opacity: 0; scale: .3; rotate: -8deg; } 100% { opacity: 1; scale: 1; rotate: 0deg; } }
   @keyframes drop { from { opacity: 0; translate: 0 -60px; rotate: 20deg; } }
@@ -194,7 +257,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
-    .confetti, .snow { display: none; }
+    .confetti, .snow, .burst, .shine { display: none; }
   }
 </style>
 </head>
@@ -235,10 +298,23 @@
     <h1 class="big rise">…and it's going to<span class="dots"><i>.</i><i>.</i><i>.</i></span></h1>
   </section>
 
-  <section class="slide nick-reveal paper-stripe" data-dur="5000">
+  <!-- The partner: a polaroid drops in on twine, the photo "develops", sparkles burst, then the names land. -->
+  <section class="slide nick-reveal paper-stripe" data-dur="8000">
     <div class="snow" aria-hidden="true"></div>
-    <h1 class="huge letters" data-k="nickname"></h1>
-    <p class="kicker rise">Your person</p>
+    <div class="spot" aria-hidden="true"></div>
+    <div class="polaroid">
+      <div class="photo-frame">
+        <img class="photo" data-photo alt="">
+        <div class="initials" data-k="initials" aria-hidden="true"></div>
+        <i class="shine"></i>
+      </div>
+      <div class="caption">
+        <small class="label">Your person</small>
+        <h1 class="huge letters" data-k="nickname" data-delay="3.6"></h1>
+        <p class="fullname" data-k="name"></p>
+      </div>
+      <div class="burst" aria-hidden="true"></div>
+    </div>
   </section>
 
   <section class="slide s4 night-green">
@@ -252,8 +328,20 @@
       </div>
       <div class="summary">
         <div class="card pop" style="--d: .25s">
+          <div class="who">
+            <span class="mini"><img data-photo alt=""><b data-k="initials" aria-hidden="true"></b></span>
+            <div>
+              <small>Your person</small>
+              <div class="val" data-k="nickname"></div>
+              <div class="aka" data-k="name"></div>
+            </div>
+          </div>
           <div><small>Your theme</small><div class="val" data-k="theme"></div></div>
-          <div><small>Your person</small><div class="val" data-k="nickname"></div></div>
+          <dl class="event">
+            <div data-ev="venue"><dt>📍 Venue</dt><dd></dd></div>
+            <div data-ev="date"><dt>🗓 Date</dt><dd></dd></div>
+            <div data-ev="price"><dt>💰 Minimum gift price</dt><dd></dd></div>
+          </dl>
         </div>
         <p class="kicker rise" style="--d: .5s">PS: di nyo pag sugid kay doc 🤫</p>
         <button class="replay rise" style="--d: .7s" type="button">Replay</button>
@@ -295,7 +383,7 @@ function fill(key, value) {
         if (/^\s+$/.test(part)) return part;
         const word = Object.assign(document.createElement('span'), { className: 'word' });
         word.append(...[...part].map((ch) => Object.assign(document.createElement('span'), {
-          textContent: ch, style: `animation-delay: ${0.6 + i++ * 0.07}s`,
+          textContent: ch, style: `animation-delay: ${Number(el.dataset.delay ?? 0.6) + i++ * 0.07}s`,
         })));
         return word;
       });
@@ -303,6 +391,19 @@ function fill(key, value) {
       el.setAttribute('aria-label', value);
     } else el.textContent = value;
   }
+}
+
+// Gold sparkles bursting out of the developed photo (timed by the CSS delays).
+function sparkles() {
+  const colors = ['#f5c542', '#fff8e7', '#ffd34d', '#ff6b6b'];
+  document.querySelector('.burst').replaceChildren(...Array.from({ length: 26 }, (_, n) => {
+    const angle = (n / 26) * Math.PI * 2 + rand(-.2, .2);
+    const dist = rand(110, 260);
+    const i = document.createElement('i');
+    i.style.cssText = `--c:${colors[n % colors.length]};--z:${rand(10, 22)}px;--x:${Math.cos(angle) * dist}px;--y:${Math.sin(angle) * dist}px;` +
+      `--r:${rand(-180, 180)}deg;--d:${3.5 + rand(0, .25)}s`;
+    return i;
+  }));
 }
 
 function confetti() {
@@ -371,6 +472,7 @@ function go(n) {
   // Current bar: fills while auto-advancing, stays empty on a tap-to-continue slide, full when motion is reduced.
   bars.forEach((b, i) => { b.className = i < at ? 'done' : i > at || !dur ? '' : autoplay ? 'run' : 'done'; });
   bars[at].style.setProperty('--dur', `${dur}ms`);
+  if (slides[at].classList.contains('nick-reveal')) sparkles();
   clearTimeout(timer);
   const last = at === slides.length - 1;
   if (!last && autoplay && dur) timer = setTimeout(() => go(at + 1), dur);
@@ -384,6 +486,32 @@ function go(n) {
       fetch(`/api/gift/${encodeURIComponent(token)}/opened`, { method: 'POST' }).catch(() => {});
     }
   }
+}
+
+// The partner's photo loads while the intro plays, so it never pops in. No photo (or a broken one) shows initials.
+function showPhoto(src) {
+  const imgs = $$('[data-photo]');
+  const none = () => document.documentElement.classList.add('nophoto');
+  if (!src) return none();
+  for (const img of imgs) img.onerror = none;
+  for (const img of imgs) img.src = src;
+}
+
+// Venue, date and minimum price on the final slide. Anything left blank is hidden.
+function showEvent(e) {
+  const rows = { venue: e?.venue, date: null, price: null };
+  if (e?.date) {
+    const when = new Date(`${e.date}T${e.time || '00:00'}:00`);
+    rows.date = when.toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) +
+      (e.time ? ` · ${when.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })}` : '');
+  }
+  if (e?.min_price !== null && e?.min_price !== undefined) rows.price = `${e.currency ?? '₱'}${Number(e.min_price).toLocaleString('en-PH')}`;
+  for (const [key, text] of Object.entries(rows)) {
+    const row = document.querySelector(`[data-ev=${key}]`);
+    row.hidden = !text;
+    row.querySelector('dd').textContent = text ?? '';
+  }
+  document.querySelector('.event').hidden = !Object.values(rows).some(Boolean);
 }
 
 function fail(text) {
@@ -414,6 +542,10 @@ addEventListener('keydown', (e) => {
     fill('giver', data.giver);
     fill('theme', data.theme);
     fill('nickname', data.nickname);
+    fill('name', data.name ?? '');
+    fill('initials', [...data.nickname.trim()].slice(0, 2).join('').toUpperCase());
+    showEvent(data.event);
+    showPhoto(data.photo);
     document.querySelector('.error').classList.remove('active');
     snow();
     lights();

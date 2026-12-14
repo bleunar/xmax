@@ -119,14 +119,14 @@ From then on, every push to `main` deploys, including new finale images and new 
 
 Do these once after the first deploy:
 
-- [ ] `https://<your-host>/gift/demo` shows the wrapped-present reveal, without any login.
+- [ ] `https://<your-host>/gift/demo` shows the wrapped-present reveal, with a sample photo and event details on the last slide, without any login.
 - [ ] In a private or incognito window, `https://<your-host>/controller` shows the **Cloudflare Access login**, not the controller.
 - [ ] After logging in, the controller loads and the header says **Setting up**. Adding a participant works. If it says *Forbidden*, see Troubleshooting.
 - [ ] **Send test email to me** says it was sent, the email arrives (check spam the first time), and its button opens the demo reveal.
 
 Before the real event, run a **rehearsal**:
 
-1. Add yourself twice, with two addresses you own (for example a work address and your Gmail), plus two themes.
+1. Add yourself twice, with two addresses you own (for example a work address and your Gmail), plus two themes. Give one of them a photo, and fill in the event details.
 2. Draw, then **Send to everyone**. Both emails should arrive, and each link should show the right theme and nickname.
 3. Watch one reveal to the end. Its status turns **Opened** in the controller.
 4. Finish with **Delete all data**, so the real event starts clean.

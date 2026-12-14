@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
-import { register } from 'node:module';
-import { draw, problems } from './src/assign.js';
+import { readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
+import { DatabaseSync } from 'node:sqlite';
+import { draw, matching, problems, ring } from './src/assign.js';
 import { sendAll } from './src/smtp.js';
 
 // --- draw ---
@@ -25,6 +27,28 @@ for (let i = 0; i < 500; i++) {
 }
 assert.equal(draw([1, 2], [[1, 2]], 'random'), null, 'impossible draw returns null');
 assert.equal(draw([1], [], 'cycle'), null, 'one person cannot draw');
+assert.equal(draw([1], [], 'random'), null, 'one person cannot draw');
+
+// Dense exclusions: two groups of 6 where nobody may draw their own group. Valid draws are rare, so
+// this leans on the exact fallbacks. Also check the fallbacks directly, so they are always exercised.
+const groups = [[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]];
+const dense = groups.flatMap((g) => g.flatMap((a) => g.filter((b) => b > a).map((b) => [a, b])));
+const all12 = groups.flat();
+const sameGroup = (a, b) => groups.some((g) => g.includes(a) && g.includes(b));
+const okPair = ([g, r]) => g !== r && !sameGroup(g, r);
+for (let i = 0; i < 50; i++) {
+  for (const pairs of [draw(all12, dense, 'random'), draw(all12, dense, 'cycle'), matching(all12, okPair), ring(all12, okPair)]) {
+    assert.ok(pairs, 'dense exclusions still find a draw');
+    assert.deepEqual(pairs.map((p) => p[1]).sort((a, b) => a - b), all12, 'everyone receives exactly once');
+    assert.ok(pairs.every(okPair), 'exclusions hold');
+  }
+  const next = new Map(ring(all12, okPair));
+  let at = 1, steps = 0;
+  do { at = next.get(at); steps++; } while (at !== 1);
+  assert.equal(steps, 12, 'fallback ring visits everyone');
+}
+assert.equal(matching([1, 2, 3], ([g, r]) => g !== r && r !== 3), null, 'matching: nobody can give to 3');
+assert.equal(ring([1, 2, 3, 4], ([g, r]) => g !== r && !(g === 1 || r === 1) || (g === 1 && r === 2)), null, 'ring: 1 cannot be entered');
 
 // --- problems ---
 const row = (g, r, t) => ({ giver_id: g, giver_name: `P${g}`, receiver_id: r, theme_id: t, theme: `T${t}` });
@@ -81,9 +105,11 @@ assert.equal(log.at(-1), 'QUIT');
 
 // --- Access JWT check, through the Worker itself ---
 // Node has no cloudflare:sockets, so stub it before importing the Worker.
-register(`data:text/javascript,${encodeURIComponent(
-  "export const resolve = (s, c, next) => s === 'cloudflare:sockets' ? { url: 'data:text/javascript,export const connect = () => {}', shortCircuit: true } : next(s, c);",
-)}`);
+registerHooks({
+  resolve: (spec, ctx, next) => spec === 'cloudflare:sockets'
+    ? { url: 'data:text/javascript,export const connect = (...a) => globalThis.fakeConnect(...a)', shortCircuit: true }
+    : next(spec, ctx),
+});
 const { default: worker } = await import('./src/index.js');
 const rsa = () => crypto.subtle.generateKey(
   { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
@@ -121,7 +147,146 @@ assert.equal(await status(`${h}.${b64({ ...good, aud: ['aud-1', 'x'] })}.${s}`),
 const before = fetched.length;
 assert.equal(await status(await jwt(good, { kid: 'rotated' })), 403, 'unknown key id');
 assert.equal(fetched.length, before + 1, 'refetches keys once for an unknown key id');
-assert.equal((await worker.fetch(new Request('https://gifts.test/controller/api/state'), { ...env, DEV_NO_AUTH: 'true' })).status, 200,
-  'DEV_NO_AUTH=true skips the check (local only)');
+assert.equal((await worker.fetch(new Request('http://localhost:8787/controller/api/state'), { ...env, DEV_NO_AUTH: 'true' })).status, 200,
+  'DEV_NO_AUTH=true skips the check locally (no cf-ray)');
+assert.equal((await worker.fetch(new Request('https://gifts.test/controller/api/state', { headers: { 'cf-ray': 'abc' } }), { ...env, DEV_NO_AUTH: 'true' })).status, 403,
+  'DEV_NO_AUTH=true does nothing on a real Cloudflare request');
+assert.equal(await status(await jwt({ ...good, nbf: Date.now() / 1000 + 3600 })), 403, 'not valid yet');
+const secured = await worker.fetch(new Request('https://gifts.test/nope'), env);
+assert.equal(secured.headers.get('referrer-policy'), 'no-referrer');
+assert.ok(secured.headers.get('content-security-policy').includes("frame-ancestors 'none'"));
+
+// --- controller and gift API, against a real SQLite database with the real migrations ---
+function d1() {
+  const db = new DatabaseSync(':memory:');
+  for (const f of ['0001_init', '0002_send_claim', '0003_event_photos']) db.exec(readFileSync(`./migrations/${f}.sql`, 'utf8'));
+  const prepare = (sql) => ({
+    args: [],
+    bind(...a) { this.args = a; return this; },
+    all: async function () { return { results: db.prepare(sql).all(...this.args) }; },
+    first: async function () { return db.prepare(sql).get(...this.args) ?? null; },
+    run: async function () { return { meta: { changes: Number(db.prepare(sql).run(...this.args).changes) } }; },
+  });
+  const batch = async (list) => {
+    db.exec('BEGIN');
+    try { for (const st of list) await st.run(); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+  };
+  return { prepare, batch };
+}
+const live = { ...env, DEV_NO_AUTH: 'true', GMAIL_USER: 'me@gmail.com', GMAIL_APP_PASSWORD: 'pw', DB: d1(),
+  ASSETS: { fetch: async (r) => new Response(`asset ${new URL(r.url).pathname}`) } };
+const call = async (method, path, body) => {
+  const res = await worker.fetch(new Request(`http://localhost:8787${path}`, { method, body: body && JSON.stringify(body) }), live);
+  const type = res.headers.get('content-type') ?? '';
+  return { status: res.status, data: type.includes('json') ? await res.json() : null };
+};
+const rawCall = async (method, path, body) => {
+  const res = await worker.fetch(new Request(`http://localhost:8787${path}`, { method, body }), live);
+  const type = res.headers.get('content-type') ?? '';
+  return { status: res.status, type, data: type.includes('json') ? await res.json() : new Uint8Array(await res.arrayBuffer()) };
+};
+const api = (m, p, b) => call(m, `/controller/api/${p}`, b);
+
+for (const [name, nickname, email] of [['Ann', 'Elf A', 'ann@x.com'], ['Bob', 'Elf B', 'bob@x.com'], ['Cy', 'Elf C', 'cy@x.com']]) {
+  assert.equal((await api('POST', 'participants', { name, nickname, email })).status, 200);
+}
+assert.equal((await api('POST', 'participants', { name: 'Dup', nickname: 'D', email: 'ANN@x.com' })).status, 400, 'duplicate email');
+assert.equal((await api('POST', 'participants', { name: 'x'.repeat(81), nickname: 'D', email: 'd@x.com' })).status, 400, 'name too long');
+assert.equal((await api('DELETE', 'participants/abc')).status, 400, 'non-numeric id');
+
+// Photos: raw JPEG upload, validated, and only reachable by the giver's own token.
+const jpegBytes = (extra = 0) => new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...Array(extra).fill(7)]);
+const ann = (await api('GET', 'state')).data.participants.find((p) => p.name === 'Ann');
+assert.equal((await rawCall('PUT', '/controller/api/photos/999', jpegBytes())).status, 404, 'photo for unknown participant');
+assert.equal((await rawCall('PUT', `/controller/api/photos/${ann.id}`, new Uint8Array([1, 2, 3]))).status, 400, 'not a JPEG');
+assert.equal((await rawCall('PUT', `/controller/api/photos/${ann.id}`, jpegBytes(300 * 1024))).status, 413, 'too large');
+let up = await rawCall('PUT', `/controller/api/photos/${ann.id}`, jpegBytes(50));
+assert.equal(up.status, 200);
+assert.equal(up.data.participants.find((p) => p.id === ann.id).has_photo, 1);
+assert.equal(up.data.participants.find((p) => p.name === 'Bob').has_photo, 0);
+const back = await rawCall('GET', `/controller/api/photos/${ann.id}`);
+assert.equal(back.type, 'image/jpeg');
+assert.deepEqual([...back.data], [...jpegBytes(50)], 'photo round-trips');
+assert.equal((await rawCall('GET', `/controller/api/photos/${(await api('GET', 'state')).data.participants.find((p) => p.name === 'Bob').id}`)).status, 404);
+
+// Event details.
+assert.equal((await api('PUT', 'event', { venue: 'x', date: '2026-13-45', min_price: '5' })).status, 400, 'bad date');
+assert.equal((await api('PUT', 'event', { venue: 'x', date: '2026-12-20', time: '25:00' })).status, 400, 'bad time');
+assert.equal((await api('PUT', 'event', { venue: 'x', date: '2026-12-20', min_price: '-5' })).status, 400, 'negative price');
+assert.equal((await api('PUT', 'event', { venue: 'x'.repeat(121) })).status, 400, 'venue too long');
+assert.equal((await api('PUT', 'event', { venue: 'Casa', date: '2026-12-20' })).status, 200, 'partial save is fine');
+for (const label of ['Red', 'Small']) await api('POST', 'themes', { label });
+assert.equal((await api('POST', 'stage', { mode: 'cycle' })).status, 400, '2 themes for 3 people');
+let st = (await api('POST', 'themes', { label: 'Funny' })).data;
+st = (await api('POST', 'stage', { mode: 'cycle' })).data;
+assert.equal(st.assignments.length, 3);
+assert.deepEqual(st.warnings, []);
+const [first, other] = [st.assignments[0], st.assignments[1]];
+assert.equal((await api('PUT', `assignments/${first.giver_id}`, { receiver_id: 999, theme_id: first.theme_id })).status, 400, 'unknown receiver');
+assert.equal((await api('PUT', `assignments/${first.giver_id}`, { receiver_id: first.receiver_id, theme_id: 999 })).status, 400, 'unknown theme');
+assert.equal((await api('PUT', 'assignments/999', { receiver_id: 1, theme_id: 1 })).status, 404, 'unknown giver');
+st = (await api('PUT', `assignments/${first.giver_id}`, { receiver_id: other.receiver_id, theme_id: first.theme_id })).data;
+assert.ok(st.warnings.length, 'manual override that breaks a rule warns');
+assert.equal((await api('POST', 'send', { force: true })).status, 400, 'send blocked until the event is complete, even with force');
+st = (await api('PUT', 'event', { venue: ' Casa de Santa ', date: '2026-12-20', time: '18:00', min_price: '500' })).data;
+assert.deepEqual(st.event, { venue: 'Casa de Santa', date: '2026-12-20', time: '18:00', min_price: 500 });
+assert.equal((await api('POST', 'send')).status, 409, 'send blocked by warnings');
+st = (await api('POST', 'stage', { mode: 'random' })).data;
+assert.deepEqual(st.warnings, []);
+
+// Two simultaneous sends: exactly one goes through, and each person gets exactly one email.
+const smtp = [];
+globalThis.fakeConnect = () => {
+  const { log, socket } = fakeServer();
+  smtp.push(log);
+  return socket;
+};
+const [s1, s2] = await Promise.all([api('POST', 'send'), api('POST', 'send')]);
+assert.deepEqual([s1.status, s2.status].sort(), [200, 409], 'one send wins, the other is refused');
+assert.equal(smtp.length, 1, 'only one SMTP session');
+assert.equal(smtp[0].filter((l) => l.startsWith('RCPT TO')).length, 3, 'one email each');
+st = (await api('GET', 'state')).data;
+assert.ok(st.locked && st.assignments.every((a) => a.sent_at && !a.sending_by));
+assert.equal((await api('POST', 'participants', { name: 'Late', nickname: 'L', email: 'l@x.com' })).status, 409, 'setup locked after sending');
+assert.equal((await api('POST', 'send')).status, 409, 'nothing left to send');
+
+// Gift API: token reveals only that person's assignment; "opened" is recorded once, after sending.
+const tok = st.assignments[0];
+const g = await call('GET', `/api/gift/${tok.token}`);
+assert.deepEqual(Object.keys(g.data).sort(), ['event', 'giver', 'name', 'nickname', 'photo', 'theme']);
+assert.equal(g.data.giver, tok.giver_name);
+assert.equal(g.data.name, tok.receiver_name);
+assert.deepEqual(g.data.event, { venue: 'Casa de Santa', date: '2026-12-20', time: '18:00', min_price: 500, currency: '₱' });
+// Only Ann has a photo: whoever draws her sees it, nobody else does.
+for (const a of st.assignments) {
+  const gg = (await call('GET', `/api/gift/${a.token}`)).data;
+  assert.equal(Boolean(gg.photo), a.receiver_id === ann.id, 'photo only for the person who drew Ann');
+  const res = await rawCall('GET', `/api/gift/${a.token}/photo`);
+  assert.equal(res.status, a.receiver_id === ann.id ? 200 : 404);
+}
+assert.equal((await rawCall('GET', '/api/gift/nope/photo')).status, 404, 'unknown token has no photo');
+assert.equal((await rawCall('GET', '/api/gift/demo/photo')).status, 200, 'demo photo comes from assets');
+await api('PUT', 'event', { venue: 'New place', date: '2026-12-21', min_price: '300' });
+assert.equal((await call('GET', `/api/gift/${tok.token}`)).data.event.venue, 'New place', 'event stays editable after sending');
+assert.equal((await call('GET', '/api/gift/nope')).status, 404);
+assert.equal((await call('GET', '/api/gift/demo')).data.giver, 'You');
+assert.equal((await call('POST', `/api/gift/${tok.token}/opened`)).status, 204);
+assert.ok((await api('GET', 'state')).data.assignments.find((a) => a.giver_id === tok.giver_id).opened_at);
+assert.equal((await call('GET', '/gift/anything')).status, 200, 'gift page is served for any token');
+
+// A failed server call does not leak internals.
+const log500 = console.error;
+console.error = () => {};
+const broken = await worker.fetch(new Request('http://localhost:8787/api/gift/x'), { ...live, DB: { prepare: () => { throw new Error('secret table x'); } } });
+console.error = log500;
+assert.equal(broken.status, 500);
+assert.ok(!JSON.stringify(await broken.json()).includes('secret'));
+
+assert.equal((await api('POST', 'reset')).data.assignments.length, 0);
+assert.equal((await call('GET', `/api/gift/${tok.token}`)).status, 404, 'reset invalidates links');
+st = (await api('POST', 'wipe')).data;
+assert.equal(st.participants.length, 0);
+assert.equal(st.event.venue, null, 'wipe clears the event');
+assert.equal((await rawCall('GET', `/controller/api/photos/${ann.id}`)).status, 404, 'wipe clears photos');
 
 console.log('ok');

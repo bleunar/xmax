@@ -4,7 +4,7 @@ A small gift exchange (Secret Santa) app that runs entirely on Cloudflare.
 
 An admin lists the participants and a set of gift themes ("something red", "something small", …) and draws who gives to whom. Then they email everyone a private link. Each link opens a full-screen, story-style Christmas reveal: a wrapped present that unwraps into the giver's theme, then the nickname of the person they're buying for.
 
-- **Controller** (`/controller`): an admin-only dashboard behind Cloudflare Access. Manage participants, themes and exclusions, draw (random or one big loop), adjust assignments, then send and track who has opened their reveal.
+- **Controller** (`/controller`): an admin-only dashboard behind Cloudflare Access. Manage participants (with photos), themes, exclusions and the event details (venue, date, minimum price), draw (random or one big loop), adjust assignments, then send and track who has opened their reveal.
 - **Gift page** (`/gift/<token>`): one unguessable link per participant. It works on every visit, on phones, tablets and desktops.
 
 **Setting it up?** Follow [docs/setup.md](docs/setup.md). It goes from zero to a deployed app in 8 steps, with a checklist and troubleshooting.

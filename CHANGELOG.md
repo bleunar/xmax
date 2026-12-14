@@ -4,8 +4,16 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Security
+
+- Every response carries `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `nosniff` and a same-origin Content-Security-Policy.
+- `DEV_NO_AUTH=true` is ignored on real Cloudflare requests (the ones carrying `cf-ray`), and the Access check also rejects tokens that are not valid yet (`nbf`).
+- Unexpected server errors no longer send their message to the browser.
+
 ### Changed
 
+- The partner reveal is a polaroid that drops in on twine, with the photo developing from a blur, a gold ring and sparkle burst, then the nickname and the full name. It falls back to initials without a photo and adapts to phones, landscape phones and wide screens. The slide now lasts 8 s.
+- The finale card shows the partner's photo, nickname and full name above the theme, with the venue, date and minimum price below.
 - The gift reveal fills the whole screen instead of a phone-sized card. Type, spacing and layout scale with the viewport, from phones in portrait or landscape to tablets and wide desktops, and respect notches and safe areas.
 - On wide screens the final slide puts the schemer and the summary card side by side. On portrait screens they stack.
 - The first slide is now a wrapped present instead of a Wrapped-style intro:
@@ -32,15 +40,23 @@ All notable changes to this project are documented here. The format follows [Kee
 - The second exclusion picker defaults to a different person than the first.
 - The invitation email matches the reveal: red and gold instead of purple and green, with an "Unwrap my assignment" button.
 - The setup guide is a step-by-step walkthrough. It adds a prerequisites checklist, a post-deploy checklist with a rehearsal run, and a troubleshooting table. Secrets are now set after the first deploy, so `wrangler secret put` always finds the Worker.
+- `npm run deploy` runs `npm test` first and stops if it fails.
+- `npm test` also covers the controller and gift API against a real SQLite database with the migrations, concurrent sends, dense draws and the response headers. It needs Node 22.15 or newer.
 
 ### Added
 
+- Event details (venue, date, optional time, minimum gift price): a new card in the controller, a new **Event** step, and a block on the last slide of every reveal. Sending is blocked until venue, date and price are set. They can be edited after sending.
+- A photo for each participant. Upload one from the participants table (the browser crops, shrinks and strips location data), and it is shown to their giver in the reveal. Only the giver's own link can load it. Migration `0003_event_photos.sql`.
+- `CURRENCY` variable in `wrangler.jsonc` (default ₱) for the minimum price.
 - `npm test` now also checks the Cloudflare Access login with real RS256-signed tokens: a valid token is accepted, and the wrong audience, wrong issuer, an expired token, a foreign key, `alg: none` and tampered claims are rejected. An unknown key id triggers one key refetch.
 - Scheming finale: a big wobbling 😏 rubbing its hands (🫱🫲) next to the summary card, over endless falling snow. Snow is hidden when reduced motion is on.
 - Custom finale images: drop images into `public/img/schemers/` (PNG, GIF, WebP, JPG or SVG). One is picked at random per page load and replaces the emoji, framed as a wobbling sticker. Next, Replay and the arrow keys keep the same image; only a refresh reshuffles. `scripts/schemers.mjs` lists the folder at dev and deploy time. With an empty folder, the page falls back to the emoji.
 
 ### Fixed
 
+- Two simultaneous sends can no longer email anyone twice. A send claims its rows first (new migration `0002_send_claim.sql`), and the second one gets a 409.
+- Draws no longer fail when a valid one exists but is rare, such as many dense exclusions. After 2,000 random tries an exact search takes over.
+- Manual overrides check that the person and theme exist (400, or 404 for an unknown giver) instead of failing with a database error. Non-numeric ids are rejected, and names, emails and themes have length limits.
 - Long nicknames no longer break in the middle of a word on the letter-by-letter slide.
 - The gift tag no longer jumps when its entrance animation hands off to the looping swing. The swing now starts from the tag's resting angle and moves through the centre without pausing.
 - Pressing Tab no longer outlines most of the screen. The full-screen tap areas now show a small ‹ or › button at the screen edge when focused with the keyboard.
