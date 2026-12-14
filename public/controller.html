@@ -3,289 +3,311 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gift Exchange · Controller</title>
+<meta name="color-scheme" content="dark">
+<title>Gift Exchange - Controller</title>
 <style>
   :root {
-    color-scheme: light dark;
-    --bg: #f5f3ee; --surface: #fff; --text: #1c1d1f; --muted: #6a6c70; --line: #e3e0d8; --field: #fff;
-    --primary: #0f5132; --primary-hover: #0b3f27; --on-primary: #fff;
-    --red: #b3001b; --gold: #f5c542;
-    --ok-bg: #e3f4ea; --ok: #136c3f; --info-bg: #fdf3d4; --info: #7a5300; --bad-bg: #fde6e6; --bad: #b42318;
-    --radius: 14px; --shadow: 0 1px 2px #0000000d, 0 4px 16px #0000000a;
-    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #101412; --surface: #191f1c; --text: #ecefed; --muted: #9aa49f; --line: #2a322e; --field: #111614;
-      --primary: #2f9e63; --primary-hover: #38b372; --on-primary: #04140b;
-      --ok-bg: #133524; --ok: #7fdca8; --info-bg: #3a2f10; --info: #f5d27a; --bad-bg: #3d1717; --bad: #ff9b93;
-      --shadow: 0 1px 2px #0006, 0 4px 16px #0004;
-    }
+    color-scheme: dark;
+    --bg: #0f1012; --surface: #17191c; --raised: #1f2226; --line: #2a2d32; --line-strong: #3a3e45;
+    --text: #e6e8eb; --muted: #9aa0a8; --faint: #6c727a;
+    --accent: #3ccf7f; --accent-hover: #56dc93; --on-accent: #06140c;
+    --ok: #3ccf7f; --info: #8ab4f8; --warn: #f2b84b; --warn-bg: #251f12; --bad: #f2706b; --bad-bg: #2a1716;
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.45; }
+  body { margin: 0; background: var(--bg); color: var(--text); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 0 20px; }
+  [hidden] { display: none !important; }
 
-  /* Header: festive ribbon stripe, title + status, step tracker */
-  header { background: var(--surface); border-bottom: 1px solid var(--line); }
-  header::before { content: ""; display: block; height: 5px; background: linear-gradient(90deg, var(--red) 0 33%, var(--gold) 33% 66%, var(--primary) 66%); }
-  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
-  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 18px 0 14px; }
-  h1 { margin: 0; font-size: 1.35rem; letter-spacing: -.01em; }
-  h1 small { font-weight: 500; color: var(--muted); font-size: .9rem; margin-left: 6px; }
-  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: .8rem; font-weight: 600; background: var(--line); color: var(--text); white-space: nowrap; }
-  .pill.ok { background: var(--ok-bg); color: var(--ok); }
-  .pill.info { background: var(--info-bg); color: var(--info); }
-  .pill.bad { background: var(--bad-bg); color: var(--bad); }
+  /* Header: name on the left, event status on the right. */
+  header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; }
+  h1 { margin: 0; font-size: 1.02rem; font-weight: 650; }
+  h1 span { margin-left: 8px; color: var(--faint); font-weight: 400; }
+  .status { margin: 0; display: inline-flex; align-items: center; gap: 8px; font-size: .88rem; color: var(--muted); white-space: nowrap; }
+  .status::before, .state::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .status.ok, .state.opened { color: var(--ok); }
+  .status.warn { color: var(--warn); }
+  .status.bad, .state.failed { color: var(--bad); }
+  .state.sent { color: var(--info); }
 
-  .steps { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0 0 16px; overflow-x: auto; }
-  .steps li { flex: 1; min-width: 130px; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; color: var(--muted); font-size: .88rem; font-weight: 600; border: 1px solid transparent; }
-  .steps .n { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); font-size: .78rem; }
-  .steps .current { color: var(--text); border-color: var(--line); background: var(--bg); }
-  .steps .current .n { border-color: var(--primary); color: var(--primary); }
-  .steps .done .n { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
-  .steps .attention .n { border-color: var(--bad); color: var(--bad); }
+  main { display: grid; gap: 16px; padding-top: 24px; padding-bottom: 64px; }
+  .notice { margin: 0; padding: 12px 16px; border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 10px; background: var(--surface); }
 
-  main { padding-top: 20px; padding-bottom: 48px; display: grid; gap: 20px; }
-  .banner { padding: 12px 16px; border-radius: 12px; background: var(--info-bg); color: var(--info); font-weight: 500; }
-  .grid { display: grid; gap: 20px; }
-  .grid > .card { display: flex; flex-direction: column; }
-  .grid > .card form { margin-top: auto; padding-top: 14px; }
-  @media (min-width: 900px) { .grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } }
-  .stack { display: grid; gap: 20px; }
+  /* Sections double as the steps: the number turns green when the step is done, amber when it needs attention. */
+  .sec { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; min-width: 0; }
+  .sec-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; margin-bottom: 18px; }
+  .num { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--line-strong); color: var(--muted); font-size: .82rem; font-weight: 700; }
+  .sec.current .num { border-color: var(--text); color: var(--text); }
+  .sec.done .num { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .sec.attention .num { border-color: var(--warn); color: var(--warn); }
+  h2 { margin: 3px 0 0; font-size: 1rem; font-weight: 650; }
+  h3 { margin: 0; font-size: .9rem; font-weight: 600; }
+  h3 span { color: var(--faint); font-weight: 400; }
+  .desc { margin: 2px 0 0; color: var(--muted); font-size: .87rem; }
+  .meta { margin-top: 4px; color: var(--muted); font-size: .85rem; white-space: nowrap; }
+  .meta.ok { color: var(--ok); }
+  .meta.warn { color: var(--warn); }
+  .sec-body { padding-left: 42px; }
+  .empty { margin: 0; padding: 4px 0; color: var(--faint); font-size: .9rem; }
+  .divider { height: 1px; margin: 20px 0; background: var(--line); }
 
-  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 20px 20px; min-width: 0; }
-  .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-  h2 { margin: 0; font-size: 1.02rem; display: flex; align-items: center; gap: 8px; }
-  .count { font-size: .78rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--line); color: var(--muted); }
-  .count.ok { background: var(--ok-bg); color: var(--ok); }
-  .count.bad { background: var(--bad-bg); color: var(--bad); }
-  .hint { margin: 0; color: var(--muted); font-size: .85rem; }
-  .empty { color: var(--muted); font-size: .9rem; padding: 14px 0 4px; }
+  /* Controls */
+  button, input, select { font: inherit; color: inherit; }
+  input, select { min-width: 0; height: 38px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); }
+  input::placeholder { color: var(--faint); }
+  input:focus-visible, select:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+  :is(button, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .btn { height: 38px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--raised); font-size: .9rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
+  .btn:hover:not(:disabled) { border-color: var(--faint); background: #262a2f; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn.danger { background: none; border-color: color-mix(in srgb, var(--bad) 40%, transparent); color: var(--bad); }
+  .btn.danger:hover:not(:disabled) { background: var(--bad-bg); border-color: var(--bad); }
+  .link { padding: 4px 8px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: .85rem; cursor: pointer; white-space: nowrap; }
+  .link:hover:not(:disabled) { background: var(--raised); color: var(--text); }
+  .link.danger:hover:not(:disabled) { background: var(--bad-bg); color: var(--bad); }
+  :disabled { opacity: .45; cursor: not-allowed; }
+  .add { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .add > input, .add > select { flex: 1 1 150px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; }
 
-  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
-  th { text-align: left; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  /* Participants */
+  .list { margin: 0; padding: 0; list-style: none; }
+  .person { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1.2fr) 170px; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .person:first-child { padding-top: 0; }
+  .who strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
+  .who span, .email { color: var(--muted); font-size: .88rem; overflow-wrap: anywhere; }
+  .row-actions { display: flex; justify-content: flex-end; gap: 2px; }
+  .avatar { position: relative; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; overflow: hidden; border: 1px dashed var(--line-strong); border-radius: 50%; background: var(--raised); color: var(--muted); font-size: .78rem; font-weight: 700; cursor: pointer; }
+  .avatar.has { border: 1px solid var(--line); }
+  .avatar:hover { border-color: var(--accent); color: var(--text); }
+  .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+  /* Themes and exclusions */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 4px 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--raised); font-size: .9rem; }
+  .icon-btn { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--faint); cursor: pointer; }
+  .icon-btn:hover:not(:disabled) { background: var(--bad-bg); color: var(--bad); }
+
+  /* Event */
+  .fields { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 12px; }
+  .field { display: grid; gap: 6px; color: var(--muted); font-size: .82rem; }
+  .field input { width: 100%; color: var(--text); }
+  .fields .btn { grid-column: 1 / -1; justify-self: start; }
+
+  /* Draw */
+  .draw-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .seg { display: inline-flex; margin: 0; padding: 3px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--bg); }
+  .seg label { position: relative; }
+  .seg input { position: absolute; inset: 0; height: auto; margin: 0; opacity: 0; cursor: pointer; }
+  .seg span { display: block; padding: 5px 14px; border-radius: 6px; color: var(--muted); font-size: .88rem; font-weight: 600; }
+  .seg input:checked + span { background: var(--raised); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
+  .seg input:focus-visible + span { outline: 2px solid var(--accent); }
+  .warnings { margin-top: 16px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); border-radius: 10px; background: var(--warn-bg); color: var(--warn); font-size: .9rem; }
+  .warnings ul { margin: 4px 0 0; padding-left: 18px; }
+  .summary { margin: 18px 0 6px; color: var(--muted); font-size: .87rem; }
+  .summary .failed { color: var(--bad); }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th { padding: 8px; border-bottom: 1px solid var(--line); color: var(--faint); font-size: .78rem; font-weight: 600; text-align: left; }
   td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
   tr:last-child td { border-bottom: 0; }
-  td.email { color: var(--muted); overflow-wrap: anywhere; }
-  td.act { width: 1%; white-space: nowrap; text-align: right; }
-  .table-wrap { overflow-x: auto; margin: 0 -8px; padding: 0 8px; }
+  td select { width: 100%; height: 34px; }
+  td.end { width: 1%; text-align: right; white-space: nowrap; }
+  .table-wrap { margin: 0 -8px; overflow-x: auto; }
+  .state { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: .86rem; white-space: nowrap; }
+  .err { margin-top: 2px; color: var(--bad); font-size: .8rem; }
+  .preview { color: var(--muted); font-size: .86rem; text-decoration: none; }
+  .preview:hover { color: var(--text); text-decoration: underline; }
 
-  input, select, button { font: inherit; }
-  input, select { min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--field); color: var(--text); }
-  td select { width: 100%; padding: 6px 8px; }
-  :is(input, select, button, a):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-  form.row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
-  form.row > input, form.row > select { flex: 1 1 140px; }
+  /* Send */
+  .send-hint { margin: 12px 0 0; color: var(--warn); font-size: .87rem; }
+  .danger-rows { display: grid; }
+  .drow { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .drow:first-child { padding-top: 0; border-top: 0; }
+  .drow strong { font-size: .92rem; font-weight: 600; }
+  .sec.danger-sec { border-color: color-mix(in srgb, var(--bad) 30%, var(--line)); }
+  .danger-sec .sec-head { grid-template-columns: 1fr; }
 
-  .btn { padding: 8px 16px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-weight: 600; cursor: pointer; white-space: nowrap; }
-  .btn:hover:not(:disabled) { border-color: var(--muted); }
-  .btn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
-  .btn.primary:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
-  .btn.big { padding: 11px 22px; font-size: 1rem; }
-  .btn.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); background: none; }
-  .btn.danger:hover:not(:disabled) { background: var(--bad-bg); border-color: var(--bad); }
-  button:disabled, input:disabled, select:disabled { opacity: .5; cursor: not-allowed; }
-  .x { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 1.1rem; line-height: 1; cursor: pointer; }
-  .x:hover:not(:disabled) { background: var(--bad-bg); color: var(--bad); }
+  #toast { position: fixed; left: 50%; top: 14px; z-index: 10; translate: -50% 0; max-width: min(560px, calc(100vw - 32px)); padding: 10px 16px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--raised); box-shadow: 0 10px 30px #0008; font-size: .92rem; white-space: pre-line; cursor: pointer; }
+  #toast.bad { background: #5c1f1c; border-color: #7a2a26; color: #fff; }
+  #toast.ok { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
-  .chip { display: inline-flex; align-items: center; gap: 2px; padding: 4px 4px 4px 12px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); font-size: .9rem; }
-  .chip .x { width: 24px; height: 24px; border-radius: 50%; font-size: 1rem; }
-
-  /* Draw mode: two-option segmented control */
-  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; padding: 3px; margin: 0; background: var(--bg); }
-  .seg label { position: relative; }
-  .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-  .seg span { display: block; padding: 6px 14px; border-radius: 7px; font-weight: 600; font-size: .9rem; color: var(--muted); }
-  .seg input:checked + span { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
-  .seg input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 1px; }
-  .draw-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  .summary { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 6px; }
-
-  .alert { margin: 14px 0 0; padding: 10px 14px 10px 36px; border-radius: 10px; background: var(--bad-bg); color: var(--bad); font-size: .9rem; position: relative; }
-  .alert::before { content: "⚠"; position: absolute; left: 13px; top: 9px; }
-  .alert ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
-  .preview { color: var(--primary); font-weight: 600; text-decoration: none; white-space: nowrap; }
-  .preview:hover { text-decoration: underline; }
-
-  .send { display: grid; gap: 18px; }
-  @media (min-width: 900px) { .send { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } }
-  .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-  .danger-zone { border: 1px dashed color-mix(in srgb, var(--bad) 45%, transparent); border-radius: 12px; padding: 14px 16px; display: grid; gap: 10px; }
-  .danger-zone h3 { margin: 0; font-size: .85rem; color: var(--bad); text-transform: uppercase; letter-spacing: .05em; }
-
-  #toast { position: fixed; left: 50%; top: 16px; translate: -50% 0; cursor: pointer; max-width: min(560px, calc(100vw - 32px)); padding: 12px 18px; border-radius: 12px; background: var(--text); color: var(--bg); box-shadow: 0 8px 30px #0004; font-weight: 500; white-space: pre-line; z-index: 10; }
-  #toast.bad { background: #b42318; color: #fff; } /* fixed: the dark theme's --bad is a light pink */
-  #toast.ok { background: var(--primary); color: var(--on-primary); }
-
-  /* Participant photos */
-  td.photo { width: 1%; white-space: nowrap; }
-  .avatar { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 2px solid var(--line); border-radius: 50%; overflow: hidden; background: var(--bg); color: var(--muted); font-weight: 700; cursor: pointer; }
-  .avatar:hover:not(:disabled) { border-color: var(--primary); }
-  .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-  .avatar.empty-photo { border-style: dashed; }
-  .photo-tools { display: flex; align-items: center; gap: 6px; }
-  .photo-tools .x { width: 22px; height: 22px; font-size: .9rem; }
-
-  /* Event details */
-  .event-form { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); align-items: end; }
-  .event-form label { display: grid; gap: 4px; font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
-  .event-form input { font-size: .95rem; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text); }
-  .event-form .wide { grid-column: span 2; }
-  @media (max-width: 600px) { .event-form .wide { grid-column: auto; } }
-  .send-hint { margin: 0 0 14px; color: var(--bad); font-size: .88rem; font-weight: 600; }
-
+  @media (max-width: 720px) {
+    .fields { grid-template-columns: 1fr 1fr; }
+    .fields .venue { grid-column: 1 / -1; }
+  }
   @media (max-width: 600px) {
-    .wrap { padding: 0 12px; }
-    .card { padding: 16px 14px; }
-    .participants td:nth-child(3) { display: none; }
-    .participants th:nth-child(3) { display: none; }
-    .participants td.name::after { content: attr(data-nick); display: block; color: var(--muted); font-size: .82rem; }
-    .steps li { min-width: 0; flex-direction: column; gap: 4px; padding: 6px 2px; font-size: .72rem; text-align: center; }
-    /* Each assignment becomes a small card: giver + preview, then the two pickers, then the status. */
+    .wrap { padding: 0 14px; }
+    .sec { padding: 16px; }
+    .sec-body { padding-left: 0; }
+    h1 span { display: none; }
+    .person { grid-template-columns: 40px minmax(0, 1fr) auto; } /* phones: the email drops under the name */
+    .person .email { grid-column: 2; grid-row: 2; margin-top: -8px; }
+    .row-actions { grid-column: 3; grid-row: 1 / span 2; flex-direction: column; align-items: flex-end; }
+    .drow { flex-direction: column; align-items: flex-start; }
+    /* Each assignment becomes a small block: giver and preview, the two pickers, then the status. */
     .assign, .assign tbody { display: block; }
     .assign thead { display: none; }
-    .assign tr { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; padding: 12px 0; }
+    .assign tr { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; padding: 12px 8px; }
     .assign tr + tr { border-top: 1px solid var(--line); }
     .assign td { padding: 0; border: 0; }
-    .assign td:first-child { font-weight: 700; }
+    .assign td:first-child { font-weight: 600; }
     .assign td:nth-child(5) { order: 1; }
     .assign td:nth-child(n+2):nth-child(-n+4) { order: 2; grid-column: 1 / -1; }
     .assign td:nth-child(2)::before { content: "Gives to"; }
     .assign td:nth-child(3)::before { content: "Theme"; }
-    .assign td:nth-child(n+2):nth-child(-n+3)::before { display: block; margin-bottom: 3px; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+    .assign td:nth-child(n+2):nth-child(-n+3)::before { display: block; margin-bottom: 4px; color: var(--faint); font-size: .78rem; }
   }
 </style>
 </head>
 <body>
 <header>
-  <div class="wrap">
-    <div class="top">
-      <h1>🎁 Gift Exchange <small>Controller</small></h1>
-      <span id="status" class="pill">Loading…</span>
-    </div>
-    <ol class="steps" id="steps">
-      <li data-step="participants"><span class="n">1</span>Participants</li>
-      <li data-step="themes"><span class="n">2</span>Themes</li>
-      <li data-step="event"><span class="n">3</span>Event</li>
-      <li data-step="draw"><span class="n">4</span>Draw</li>
-      <li data-step="send"><span class="n">5</span>Send</li>
-    </ol>
+  <div class="wrap bar">
+    <h1>Gift Exchange<span>Controller</span></h1>
+    <p id="status" class="status">Loading</p>
   </div>
 </header>
 
 <main class="wrap">
-  <p id="locked" class="banner" hidden>Emails have been sent, so setup is locked. To change anything, reset the draw (links already sent will stop working).</p>
+  <p id="locked" class="notice" hidden>Emails have been sent, so setup is locked. To change anything, reset the draw at the bottom of the page. Links already sent will stop working.</p>
 
-  <div class="grid">
-    <section class="card" aria-labelledby="h-participants">
-      <div class="card-head">
-        <h2 id="h-participants">Participants <span id="pcount" class="count">0</span></h2>
-        <p class="hint" id="photo-hint">The nickname is what their giver sees. Tap a circle to add a photo.</p>
+  <section class="sec" data-step="participants" aria-labelledby="h-participants">
+    <div class="sec-head">
+      <span class="num" aria-hidden="true">1</span>
+      <div>
+        <h2 id="h-participants">Participants</h2>
+        <p class="desc" id="photo-hint">The nickname is what their giver sees.</p>
       </div>
-      <div class="table-wrap">
-        <table class="participants">
-          <thead><tr><th><span class="sr">Photo</span></th><th>Name</th><th>Nickname</th><th>Email</th><th><span class="sr">Remove</span></th></tr></thead>
-          <tbody id="participants"></tbody>
-        </table>
-      </div>
-      <p id="participants-empty" class="empty" hidden>No participants yet. Add the first one below.</p>
-      <form id="add-participant" class="row setup">
-        <input name="name" placeholder="Name" aria-label="Name" required>
-        <input name="nickname" placeholder="Nickname" aria-label="Nickname" required>
-        <input name="email" type="email" placeholder="Email" aria-label="Email" required>
+      <span class="meta" id="pcount"></span>
+    </div>
+    <div class="sec-body">
+      <ul id="participants" class="list"></ul>
+      <p id="participants-empty" class="empty" hidden>No participants yet.</p>
+      <form id="add-participant" class="add setup">
+        <input name="name" placeholder="Name" aria-label="Name" maxlength="80" required>
+        <input name="nickname" placeholder="Nickname" aria-label="Nickname" maxlength="80" required>
+        <input name="email" type="email" placeholder="Email" aria-label="Email" maxlength="254" required>
         <button class="btn primary">Add</button>
       </form>
-    </section>
-
-    <div class="stack">
-      <section class="card" aria-labelledby="h-themes">
-        <div class="card-head">
-          <h2 id="h-themes">Gift themes <span id="tcount" class="count">0</span></h2>
-          <p class="hint">One per participant.</p>
-        </div>
-        <ul id="themes" class="chips"></ul>
-        <p id="themes-empty" class="empty" hidden>No themes yet, e.g. "Something red".</p>
-        <form id="add-theme" class="row setup">
-          <input name="label" placeholder="e.g. Something red" aria-label="Theme" required>
-          <button class="btn primary">Add</button>
-        </form>
-      </section>
-
-      <section class="card" aria-labelledby="h-exclusions">
-        <div class="card-head">
-          <h2 id="h-exclusions">Exclusions <span id="xcount" class="count">0</span></h2>
-          <p class="hint">These two never draw each other.</p>
-        </div>
-        <ul id="exclusions" class="chips"></ul>
-        <p id="exclusions-empty" class="empty" hidden>None, so anyone can draw anyone.</p>
-        <form id="add-exclusion" class="row setup">
-          <select name="a" aria-label="First person"></select>
-          <select name="b" aria-label="Second person"></select>
-          <button class="btn">Add</button>
-        </form>
-      </section>
     </div>
-  </div>
-
-  <section class="card" aria-labelledby="h-event">
-    <div class="card-head">
-      <h2 id="h-event">Event details <span id="ecount" class="count">0 / 3</span></h2>
-      <p class="hint">Shown on the last slide of every reveal. You can still change them after sending.</p>
-    </div>
-    <form id="event" class="event-form">
-      <label class="wide">Venue<input name="venue" maxlength="120" placeholder="e.g. Casa de Santa, Main Street"></label>
-      <label>Date<input name="date" type="date"></label>
-      <label>Time <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span><input name="time" type="time"></label>
-      <label>Minimum gift price<input name="min_price" type="number" min="0" max="9999999" step="1" inputmode="numeric" placeholder="e.g. 500"></label>
-      <button class="btn primary">Save</button>
-    </form>
   </section>
 
-  <section class="card" aria-labelledby="h-draw">
-    <div class="card-head">
-      <h2 id="h-draw">Draw</h2>
-      <p class="hint" id="mode-hint"></p>
-    </div>
-    <form id="stage" class="draw-bar setup">
-      <fieldset class="seg">
-        <legend class="sr">Assignment type</legend>
-        <label><input type="radio" name="mode" value="random" checked><span>Random</span></label>
-        <label><input type="radio" name="mode" value="cycle"><span>Single cycle</span></label>
-      </fieldset>
-      <button class="btn primary" id="draw-btn">Draw</button>
-    </form>
-    <div id="warnings" class="alert" role="alert" hidden><ul></ul></div>
-    <div id="draw-summary" class="summary"></div>
-    <div class="table-wrap">
-      <table class="assign">
-        <thead><tr><th>Giver</th><th>Gives to</th><th>Theme</th><th>Status</th><th><span class="sr">Preview</span></th></tr></thead>
-        <tbody id="assignments"></tbody>
-      </table>
-    </div>
-    <p id="assignments-empty" class="empty" hidden>Nothing drawn yet. Add participants and matching themes, then press Draw.</p>
-  </section>
-
-  <section class="card send" aria-labelledby="h-send">
-    <div>
-      <div class="card-head">
-        <h2 id="h-send">Send</h2>
+  <section class="sec" data-step="themes" aria-labelledby="h-themes">
+    <div class="sec-head">
+      <span class="num" aria-hidden="true">2</span>
+      <div>
+        <h2 id="h-themes">Gift themes</h2>
+        <p class="desc">One per participant. Each giver gets one at random.</p>
       </div>
-      <p id="send-hint" class="send-hint" hidden>Fill in the venue, date and minimum price in Event details before sending.</p>
-      <p class="hint" style="margin-bottom: 14px">Everyone gets an email with their own private reveal link. Send yourself a test first to check how it looks.</p>
+      <span class="meta" id="tcount"></span>
+    </div>
+    <div class="sec-body">
+      <ul id="themes" class="chips"></ul>
+      <p id="themes-empty" class="empty" hidden>No themes yet.</p>
+      <form id="add-theme" class="add setup">
+        <input name="label" placeholder="e.g. Something red" aria-label="Theme" maxlength="120" required>
+        <button class="btn primary">Add</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="sec" data-step="event" aria-labelledby="h-event">
+    <div class="sec-head">
+      <span class="num" aria-hidden="true">3</span>
+      <div>
+        <h2 id="h-event">Event details</h2>
+        <p class="desc">Shown on the last slide of every reveal. You can change them after sending.</p>
+      </div>
+      <span class="meta" id="ecount"></span>
+    </div>
+    <div class="sec-body">
+      <form id="event" class="fields">
+        <label class="field venue">Venue<input name="venue" maxlength="120" placeholder="e.g. Casa de Santa, Main Street"></label>
+        <label class="field">Date<input name="date" type="date"></label>
+        <label class="field">Time (optional)<input name="time" type="time"></label>
+        <label class="field">Minimum gift price<input name="min_price" type="number" min="0" max="9999999" step="1" inputmode="numeric" placeholder="e.g. 500"></label>
+        <button class="btn">Save event details</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="sec" data-step="draw" aria-labelledby="h-draw">
+    <div class="sec-head">
+      <span class="num" aria-hidden="true">4</span>
+      <div>
+        <h2 id="h-draw">Draw</h2>
+        <p class="desc">Decide who gives to whom. You can still change any row before sending.</p>
+      </div>
+      <span class="meta" id="dcount"></span>
+    </div>
+    <div class="sec-body">
+      <h3>Exclusions <span>(optional)</span></h3>
+      <p class="desc">Pairs that should never draw each other, such as couples.</p>
+      <ul id="exclusions" class="chips" style="margin-top: 12px"></ul>
+      <form id="add-exclusion" class="add setup">
+        <select name="a" aria-label="First person"></select>
+        <select name="b" aria-label="Second person"></select>
+        <button class="btn">Add pair</button>
+      </form>
+
+      <div class="divider"></div>
+
+      <form id="stage" class="draw-bar setup">
+        <fieldset class="seg">
+          <legend class="sr">Assignment type</legend>
+          <label><input type="radio" name="mode" value="random" checked><span>Random</span></label>
+          <label><input type="radio" name="mode" value="cycle"><span>Single cycle</span></label>
+        </fieldset>
+        <button class="btn primary" id="draw-btn">Draw</button>
+      </form>
+      <p class="desc" id="mode-hint" style="margin-top: 8px"></p>
+
+      <div id="warnings" class="warnings" role="alert" hidden><strong>Check the draw before sending</strong><ul></ul></div>
+      <p id="draw-summary" class="summary" hidden></p>
+      <div class="table-wrap">
+        <table class="assign">
+          <thead><tr><th>Giver</th><th>Gives to</th><th>Theme</th><th>Status</th><th><span class="sr">Preview</span></th></tr></thead>
+          <tbody id="assignments"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" data-step="send" aria-labelledby="h-send">
+    <div class="sec-head">
+      <span class="num" aria-hidden="true">5</span>
+      <div>
+        <h2 id="h-send">Send</h2>
+        <p class="desc">Everyone gets an email with their own private link. Send yourself a test first.</p>
+      </div>
+      <span class="meta" id="scount"></span>
+    </div>
+    <div class="sec-body">
       <div class="actions">
-        <button id="send" class="btn primary big">Send to everyone</button>
+        <button id="send" class="btn primary">Send to everyone</button>
         <button id="test-email" class="btn">Send test email to me</button>
       </div>
+      <p id="send-hint" class="send-hint" hidden>Fill in the venue, date and minimum price in Event details first.</p>
     </div>
-    <div class="danger-zone">
-      <h3>Danger zone</h3>
-      <div class="actions">
+  </section>
+
+  <section class="sec danger-sec" aria-labelledby="h-danger">
+    <div class="sec-head">
+      <div>
+        <h2 id="h-danger">Reset or delete</h2>
+      </div>
+    </div>
+    <div class="danger-rows">
+      <div class="drow">
+        <div><strong>Reset draw</strong><p class="desc">Deletes the assignments and unlocks setup. Links already sent stop working.</p></div>
         <button id="reset" class="btn danger">Reset draw</button>
+      </div>
+      <div class="drow">
+        <div><strong>Delete all data</strong><p class="desc">Removes participants, photos, themes, exclusions, event details and assignments.</p></div>
         <button id="wipe" class="btn danger">Delete all data</button>
       </div>
-      <p class="hint">Reset makes sent links stop working. Delete removes everything.</p>
     </div>
   </section>
 </main>
@@ -300,7 +322,7 @@ const h = (tag, props = {}, ...kids) => {
   return el;
 };
 let toastTimer;
-// kind: '' (info), 'ok' (auto-hides), 'bad' (stays until the next message)
+// kind: '' (info), 'ok' (auto-hides), 'bad' (stays until clicked or the next action)
 const show = (text, kind = '') => {
   clearTimeout(toastTimer);
   $('#toast').textContent = text;
@@ -315,7 +337,7 @@ async function act(method, path, body) {
   if (busy) return null;
   busy = true;
   show('');
-  toastTimer = setTimeout(show, 300, 'Working…'); // only for slow requests, so quick edits don't flash a toast
+  toastTimer = setTimeout(show, 300, 'Working...'); // only for slow requests, so quick edits don't flash a toast
   try {
     const res = await fetch(`/controller/api/${path}`, {
       method,
@@ -333,8 +355,13 @@ async function act(method, path, body) {
   }
 }
 
-const removeButton = (path, label) =>
-  h('button', { className: 'x lockable', type: 'button', textContent: '×', title: `Remove ${label}`, ariaLabel: `Remove ${label}`, onclick: () => act('DELETE', path) });
+const X_ICON = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+const removeChip = (path, label) => h('button', {
+  className: 'icon-btn lockable', type: 'button', title: `Remove ${label}`, ariaLabel: `Remove ${label}`, innerHTML: X_ICON,
+  onclick: () => act('DELETE', path),
+});
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const initials = (s) => [...s.trim()].slice(0, 2).join('').toUpperCase();
 
 function picker(list, value, label, onchange, name) {
   const sel = h('select', { className: 'lockable', onchange, ariaLabel: name },
@@ -343,11 +370,11 @@ function picker(list, value, label, onchange, name) {
   return sel;
 }
 
-function statusPill(a) {
-  if (a.sent_at && a.opened_at) return h('span', { className: 'pill ok', textContent: '✓ Opened' });
-  if (a.sent_at) return h('span', { className: 'pill info', textContent: '✉ Sent' });
-  if (a.send_error) return h('span', { className: 'pill bad', textContent: '✕ Failed', title: a.send_error });
-  return h('span', { className: 'pill', textContent: 'Not sent' });
+function stateOf(a) {
+  if (a.sent_at && a.opened_at) return h('span', { className: 'state opened', textContent: 'Opened' });
+  if (a.sent_at) return h('span', { className: 'state sent', textContent: 'Sent' });
+  if (a.send_error) return h('span', { className: 'state failed', textContent: 'Failed', title: a.send_error });
+  return h('span', { className: 'state', textContent: 'Not sent' });
 }
 
 function assignmentRow(a) {
@@ -357,8 +384,8 @@ function assignmentRow(a) {
     h('td', { textContent: a.giver_name }),
     h('td', {}, picker(S.participants, a.receiver_id, (p) => `${p.name} (${p.nickname})`, update('receiver_id'), `${a.giver_name} gives to`)),
     h('td', {}, picker(S.themes, a.theme_id, (t) => t.label, update('theme_id'), `${a.giver_name}'s theme`)),
-    h('td', {}, statusPill(a), !a.sent_at && a.send_error ? h('div', { className: 'hint', textContent: a.send_error }) : ''),
-    h('td', { className: 'act' }, h('a', { className: 'preview', href: `/gift/${a.token}#preview`, target: '_blank', textContent: 'Preview ↗' })));
+    h('td', {}, stateOf(a), !a.sent_at && a.send_error ? h('div', { className: 'err', textContent: a.send_error }) : ''),
+    h('td', { className: 'end' }, h('a', { className: 'preview', href: `/gift/${a.token}#preview`, target: '_blank', textContent: 'Preview' })));
 }
 
 const eventReady = (e) => Boolean(e.venue && e.date && e.min_price !== null);
@@ -378,34 +405,41 @@ async function toJpeg(file) {
   throw new Error('too large');
 }
 
-const picker_ = h('input', { type: 'file', accept: 'image/*', hidden: true });
-document.body.append(picker_);
+const filePicker = h('input', { type: 'file', accept: 'image/*', hidden: true });
+document.body.append(filePicker);
 let photoFor = null;
-picker_.onchange = async () => {
-  const file = picker_.files[0];
-  picker_.value = '';
+filePicker.onchange = async () => {
+  const file = filePicker.files[0];
+  filePicker.value = '';
   if (!file || photoFor === null) return;
   try {
-    show('Preparing photo…');
-    const blob = await toJpeg(file);
-    await act('PUT', `photos/${photoFor}`, blob);
+    show('Preparing photo...');
+    await act('PUT', `photos/${photoFor}`, await toJpeg(file));
   } catch {
     show('That file could not be used as a photo. Try a JPEG or PNG image.', 'bad');
   }
 };
 
-function photoCell(p) {
-  const initials = p.nickname.trim().slice(0, 2).toUpperCase();
+// Photos stay editable after sending, so these buttons are not .lockable.
+function personRow(p) {
   const avatar = h('button', {
-    className: `avatar ${p.has_photo ? '' : 'empty-photo'}`, type: 'button',
-    title: p.has_photo ? `Change ${p.name}'s photo` : `Add a photo for ${p.name}`, ariaLabel: `Photo of ${p.name}`,
-    onclick: () => { photoFor = p.id; picker_.click(); },
-  }, p.has_photo ? h('img', { src: `/controller/api/photos/${p.id}?v=${encodeURIComponent(p.photo_v)}`, alt: '', loading: 'lazy' }) : initials);
-  const tools = h('div', { className: 'photo-tools' }, avatar);
-  if (p.has_photo) tools.append(h('button', { className: 'x', type: 'button', textContent: '×', title: `Remove ${p.name}'s photo`, ariaLabel: `Remove ${p.name}'s photo`, onclick: () => act('DELETE', `photos/${p.id}`) }));
-  return h('td', { className: 'photo' }, tools);
+    className: `avatar${p.has_photo ? ' has' : ''}`, type: 'button',
+    title: p.has_photo ? `Change ${p.name}'s photo` : `Add a photo of ${p.name}`,
+    ariaLabel: p.has_photo ? `Change ${p.name}'s photo` : `Add a photo of ${p.name}`,
+    onclick: () => { photoFor = p.id; filePicker.click(); },
+  }, p.has_photo ? h('img', { src: `/controller/api/photos/${p.id}?v=${encodeURIComponent(p.photo_v)}`, alt: '', loading: 'lazy' }) : initials(p.nickname));
+  const actions = h('div', { className: 'row-actions' });
+  if (p.has_photo) {
+    actions.append(h('button', { className: 'link', type: 'button', textContent: 'Remove photo', ariaLabel: `Remove ${p.name}'s photo`, onclick: () => act('DELETE', `photos/${p.id}`) }));
+  }
+  actions.append(h('button', { className: 'link danger lockable', type: 'button', textContent: 'Remove', ariaLabel: `Remove ${p.name}`, onclick: () => act('DELETE', `participants/${p.id}`) }));
+  return h('li', { className: 'person' }, avatar,
+    h('div', { className: 'who' }, h('strong', { textContent: p.name }), h('span', { textContent: p.nickname })),
+    h('div', { className: 'email', textContent: p.email }),
+    actions);
 }
 
+// Each section's number shows its step: done (green), needs attention (amber), or the next one to do (outlined).
 function renderSteps(s, sent) {
   const people = s.participants.length;
   const state = {
@@ -415,91 +449,87 @@ function renderSteps(s, sent) {
     draw: s.assignments.length ? (s.warnings.length ? 'attention' : 'done') : '',
     send: s.assignments.length && sent === s.assignments.length ? 'done' : s.assignments.some((a) => a.send_error) ? 'attention' : '',
   };
-  const current = ['participants', 'themes', 'event', 'draw', 'send'].find((k) => state[k] !== 'done') ?? 'send';
-  document.querySelectorAll('#steps li').forEach((li, i) => {
-    const k = li.dataset.step;
-    li.className = `${state[k]} ${k === current ? 'current' : ''}`.trim();
-    li.querySelector('.n').textContent = state[k] === 'done' ? '✓' : state[k] === 'attention' ? '!' : i + 1;
-  });
+  const current = Object.keys(state).find((k) => state[k] !== 'done') ?? 'send';
+  for (const sec of document.querySelectorAll('.sec[data-step]')) {
+    const k = sec.dataset.step;
+    sec.classList.remove('done', 'attention', 'current');
+    if (state[k]) sec.classList.add(state[k]);
+    if (k === current) sec.classList.add('current');
+  }
 }
+
+const meta = (id, text, kind = '') => Object.assign($(id), { textContent: text, className: `meta ${kind}`.trim() });
 
 function render(s) {
   S = s;
   const name = new Map(s.participants.map((p) => [p.id, p.name]));
+  const total = s.assignments.length;
   const sent = s.assignments.filter((a) => a.sent_at).length;
   const opened = s.assignments.filter((a) => a.opened_at).length;
   const failed = s.assignments.filter((a) => !a.sent_at && a.send_error).length;
 
   const status = $('#status');
-  if (s.locked) Object.assign(status, { className: sent === s.assignments.length ? 'pill ok' : 'pill bad', textContent: `Sent ${sent} of ${s.assignments.length}` });
-  else if (s.assignments.length) Object.assign(status, { className: 'pill info', textContent: 'Draw staged, not sent' });
-  else Object.assign(status, { className: 'pill', textContent: 'Setting up' });
+  if (s.locked) Object.assign(status, { className: `status ${sent === total ? 'ok' : 'bad'}`, textContent: sent === total ? `All ${total} sent` : `Sent ${sent} of ${total}` });
+  else if (total) Object.assign(status, { className: 'status warn', textContent: 'Drawn, not sent' });
+  else Object.assign(status, { className: 'status', textContent: 'Setting up' });
   $('#locked').hidden = !s.locked;
   renderSteps(s, sent);
 
-  $('#pcount').textContent = s.participants.length;
-  $('#participants').replaceChildren(...s.participants.map((p) => {
-    const cell = h('td', { className: 'name', textContent: p.name });
-    cell.dataset.nick = p.nickname; // shown under the name on phones, where the nickname column is hidden
-    return h('tr', {}, photoCell(p), cell,
-      h('td', { textContent: p.nickname }),
-      h('td', { className: 'email', textContent: p.email }),
-      h('td', { className: 'act' }, removeButton(`participants/${p.id}`, p.name)));
-  }));
-  const noPhoto = s.participants.filter((p) => !p.has_photo).length;
-  $('#photo-hint').textContent = 'The nickname is what their giver sees. Tap a circle to add a photo' +
-    (s.participants.length && noPhoto ? ` (${noPhoto} still without one).` : '.');
+  // 1. Participants
+  meta('#pcount', s.participants.length ? plural(s.participants.length, 'person', 'people') : '');
+  $('#participants').replaceChildren(...s.participants.map(personRow));
   $('#participants-empty').hidden = s.participants.length > 0;
-  $('#participants').closest('.table-wrap').hidden = !s.participants.length;
+  const noPhoto = s.participants.filter((p) => !p.has_photo).length;
+  $('#photo-hint').textContent = 'The nickname is what their giver sees. Click a circle to add a photo' +
+    (s.participants.length && noPhoto ? ` (${noPhoto} without one yet).` : '.');
 
-  const themesOk = s.themes.length === s.participants.length && s.themes.length > 0;
-  Object.assign($('#tcount'), { textContent: `${s.themes.length} / ${s.participants.length}`, className: `count ${s.themes.length ? (themesOk ? 'ok' : 'bad') : ''}` });
-  $('#themes').replaceChildren(...s.themes.map((t) => h('li', { className: 'chip' }, t.label, removeButton(`themes/${t.id}`, t.label))));
+  // 2. Themes
+  const themesOk = s.themes.length > 0 && s.themes.length === s.participants.length;
+  meta('#tcount', s.themes.length || s.participants.length ? `${s.themes.length} of ${s.participants.length}` : '', s.themes.length ? (themesOk ? 'ok' : 'warn') : '');
+  $('#themes').replaceChildren(...s.themes.map((t) => h('li', { className: 'chip' }, t.label, removeChip(`themes/${t.id}`, t.label))));
   $('#themes-empty').hidden = s.themes.length > 0;
 
+  // 3. Event
   const form = $('#event');
   if (!form.contains(document.activeElement) || document.activeElement === form.querySelector('button')) {
     for (const [k, v] of Object.entries(s.event)) form.elements[k].value = v ?? '';
   }
   const filled = [s.event.venue, s.event.date, s.event.min_price !== null].filter(Boolean).length;
-  Object.assign($('#ecount'), { textContent: `${filled} / 3`, className: `count ${filled === 3 ? 'ok' : filled ? 'bad' : ''}` });
+  meta('#ecount', `${filled} of 3 set`, filled === 3 ? 'ok' : filled ? 'warn' : '');
 
-  $('#xcount').textContent = s.exclusions.length;
+  // 4. Draw
   $('#exclusions').replaceChildren(...s.exclusions.map((e) => {
-    const label = `${name.get(e.a)} ↔ ${name.get(e.b)}`;
-    return h('li', { className: 'chip' }, label, removeButton(`exclusions/${e.a}/${e.b}`, label));
+    const label = `${name.get(e.a)} and ${name.get(e.b)}`;
+    return h('li', { className: 'chip' }, label, removeChip(`exclusions/${e.a}/${e.b}`, label));
   }));
-  $('#exclusions-empty').hidden = s.exclusions.length > 0;
+  $('#exclusions').hidden = !s.exclusions.length;
   for (const field of ['a', 'b']) {
     $(`#add-exclusion [name=${field}]`).replaceChildren(...s.participants.map((p) => h('option', { value: p.id, textContent: p.name })));
   }
   $('#add-exclusion [name=b]').selectedIndex = Math.min(1, s.participants.length - 1); // not the same person as the first picker
-
+  meta('#dcount', total ? plural(total, 'assignment', 'assignments') : '', total ? (s.warnings.length ? 'warn' : 'ok') : '');
   $('#warnings').hidden = !s.warnings.length;
   $('#warnings ul').replaceChildren(...s.warnings.map((w) => h('li', { textContent: w })));
-  $('#draw-summary').replaceChildren(...(s.assignments.length ? [
-    h('span', { className: 'pill', textContent: `${s.assignments.length} assignments` }),
-    h('span', { className: 'pill info', textContent: `${sent} sent` }),
-    h('span', { className: 'pill ok', textContent: `${opened} opened` }),
-    ...(failed ? [h('span', { className: 'pill bad', textContent: `${failed} failed` })] : []),
-  ] : []));
+  $('#draw-summary').hidden = !total;
+  $('#draw-summary').replaceChildren(`${sent} sent, ${opened} opened`, ...(failed ? [', ', h('span', { className: 'failed', textContent: `${failed} failed` })] : []));
   $('#assignments').replaceChildren(...s.assignments.map(assignmentRow));
-  $('#assignments-empty').hidden = s.assignments.length > 0;
-  $('#assignments').closest('.table-wrap').hidden = !s.assignments.length;
-  $('#draw-btn').textContent = s.assignments.length ? 'Draw again' : 'Draw';
+  $('#assignments').closest('.table-wrap').hidden = !total;
+  $('#draw-btn').textContent = total ? 'Draw again' : 'Draw';
 
+  // 5. Send
+  meta('#scount', s.locked ? `${sent} of ${total} sent` : '', s.locked ? (sent === total ? 'ok' : 'warn') : '');
   for (const el of document.querySelectorAll('.setup :is(input, select, button), .lockable')) el.disabled = s.locked;
-  $('#send').disabled = !s.assignments.length || sent === s.assignments.length || !eventReady(s.event);
-  $('#send-hint').hidden = eventReady(s.event) || sent === s.assignments.length;
-  const unsent = s.assignments.length - sent;
-  $('#send').textContent = !s.locked ? 'Send to everyone' : unsent ? `Retry ${unsent} unsent` : 'All sent ✓';
+  const unsent = total - sent;
+  $('#send').disabled = !total || !unsent || !eventReady(s.event);
+  $('#send').textContent = !s.locked ? 'Send to everyone' : unsent ? `Retry ${unsent} unsent` : 'All sent';
+  $('#send-hint').hidden = eventReady(s.event) || (total > 0 && !unsent);
 }
 
-$('#toast').onclick = () => show(''); // errors stay until dismissed or the next action
+$('#toast').onclick = () => show('');
 
 const MODE_HINTS = {
-  random: 'Nobody draws themselves. May form several small loops.',
-  cycle: 'One big loop through everyone: A → B → C → … → A.',
+  random: 'Random: nobody draws themselves. The result may form several small circles.',
+  cycle: 'Single cycle: one big circle, where each person gives to the next and the last gives to the first.',
 };
 const updateModeHint = () => { $('#mode-hint').textContent = MODE_HINTS[new FormData($('#stage')).get('mode')]; };
 $('#stage').addEventListener('change', updateModeHint);
@@ -516,7 +546,7 @@ function onSubmit(id, path, { clear = true, before } = {}) {
 $('#event').addEventListener('submit', async (e) => {
   e.preventDefault();
   const r = await act('PUT', 'event', Object.fromEntries(new FormData(e.target)));
-  if (r?.ok) show('Event details saved', 'ok');
+  if (r?.ok) show('Event details saved.', 'ok');
 });
 onSubmit('#add-participant', 'participants');
 onSubmit('#add-theme', 'themes');
@@ -533,7 +563,7 @@ $('#test-email').onclick = async () => {
 
 $('#send').onclick = async () => {
   const n = S.assignments.filter((a) => !a.sent_at).length;
-  if (!confirm(`Send ${n} email(s) now? Setup locks once anything is sent.`)) return;
+  if (!confirm(`Send ${plural(n, 'email', 'emails')} now? Setup locks once anything is sent.`)) return;
   let r = await act('POST', 'send');
   if (r?.status === 409 && r.data.warnings &&
       confirm(`The draw has problems:\n\n${r.data.warnings.join('\n')}\n\nSend anyway?`)) {
@@ -541,8 +571,8 @@ $('#send').onclick = async () => {
   }
   if (r?.ok) {
     const failed = r.data.assignments.filter((a) => !a.sent_at).length;
-    if (failed) show(`${failed} email(s) failed. Check the status column, then press "Retry unsent".`, 'bad');
-    else show('All emails sent 🎉', 'ok');
+    if (failed) show(`${plural(failed, 'email', 'emails')} failed. Check the Status column, then press Retry.`, 'bad');
+    else show('All emails sent.', 'ok');
   }
 };
 
@@ -550,7 +580,7 @@ $('#reset').onclick = () =>
   confirm('Reset the draw? Links already sent stop working, and you will need to draw and send again.') && act('POST', 'reset');
 
 $('#wipe').onclick = () =>
-  confirm('Delete ALL participants, themes, exclusions and assignments? This cannot be undone.') && act('POST', 'wipe');
+  confirm('Delete all participants, photos, themes, exclusions, event details and assignments? This cannot be undone.') && act('POST', 'wipe');
 
 act('GET', 'state');
 </script>

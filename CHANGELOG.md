@@ -12,6 +12,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- The controller is simpler and dark-only. It has no emoji, no light theme and no separate step bar:
+  - one narrow column of five numbered steps (Participants, Gift themes, Event details, Draw, Send), where each number turns green when done and amber when it needs attention;
+  - exclusions moved into the Draw step, where they belong;
+  - plain text instead of icons and colored pills: a colored dot and a word for each status, "Remove" and "Remove photo" links, and a small x on theme and exclusion tags;
+  - the Reset and Delete buttons are in their own section at the bottom, each with a one-line explanation;
+  - on phones each assignment stacks into its own block.
 - The partner reveal is a polaroid that drops in on twine, with the photo developing from a blur, a gold ring and sparkle burst, then the nickname and the full name. It falls back to initials without a photo and adapts to phones, landscape phones and wide screens. The slide now lasts 8 s.
 - The finale card shows the partner's photo, nickname and full name above the theme, with the venue, date and minimum price below.
 - The gift reveal fills the whole screen instead of a phone-sized card. Type, spacing and layout scale with the viewport, from phones in portrait or landscape to tablets and wide desktops, and respect notches and safe areas.
