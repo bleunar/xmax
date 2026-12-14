@@ -8,7 +8,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Every response carries `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `nosniff` and a same-origin Content-Security-Policy.
 - `DEV_NO_AUTH=true` is ignored on real Cloudflare requests (the ones carrying `cf-ray`), and the Access check also rejects tokens that are not valid yet (`nbf`).
-- Unexpected server errors no longer send their message to the browser.
+- Unexpected server errors no longer send their message to the browser, except to a verified admin in the controller. The admin still sees the real reason, such as Gmail refusing the app password.
 
 ### Changed
 
@@ -62,6 +62,11 @@ All notable changes to this project are documented here. The format follows [Kee
 - Pressing Tab no longer outlines most of the screen. The full-screen tap areas now show a small ‹ or › button at the screen edge when focused with the keyboard.
 - That ‹ / › button no longer pops up over the content on phones. Tapping or clicking the screen drops focus from the tap areas, so it only appears when you actually navigate with the keyboard.
 - Error messages in the controller are readable in dark mode. They were white text on light pink.
+- The controller again shows why sending failed, such as missing Gmail secrets or `SMTP: 535 …`, instead of "Something went wrong on the server.".
+- On landscape phones, a partner without a photo shows their full initials. They were cropped ("GR" became "GI") because they were sized from the polaroid instead of the photo square.
+- Event dates must be real calendar dates. "2026-02-31" used to be accepted and shown as 3 March.
+- The date label on the final slide uses 📅, which shows on every system. 🗓 showed as an empty box on some.
+- The docs ask for Node 22.15 or newer, which the self-check needs, instead of 20.6. `.node-version` pins Node 22 for Workers Builds.
 
 ## [0.1.0] - 2026-12-10
 

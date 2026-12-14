@@ -11,7 +11,7 @@ This is a one-time setup that takes about 30 minutes. At the end you will have:
 - [ ] A **Cloudflare account** (the free plan is enough) with a **domain whose DNS is on Cloudflare**.
 - [ ] A **Google account** with Gmail and **2-Step Verification** turned on. App passwords require it.
 - [ ] This repository on **GitHub**.
-- [ ] **Node.js 20.6 or newer** (22 LTS recommended) and npm on your computer.
+- [ ] **Node.js 22.15 or newer** and npm on your computer. `npm test` uses Node's built-in SQLite, and `npm run deploy` runs the tests before deploying.
 
 ## Overview
 
@@ -58,6 +58,8 @@ Copy the `database_id` it prints into `wrangler.jsonc`, in place of `REPLACE_WIT
 ## 3. Choose the hostname
 
 In `wrangler.jsonc`, replace `gifts.example.com` with the hostname you want, such as `gifts.yourdomain.com`. It must be on a domain in your Cloudflare account, and nothing else may use that exact hostname yet. Cloudflare creates the DNS record and the certificate on the first deploy.
+
+While you're in `wrangler.jsonc`, check `CURRENCY` under `vars`. It's the symbol shown before the minimum gift price on the reveal, and defaults to `₱`.
 
 `workers_dev` and `preview_urls` are deliberately `false`, so the custom domain is the only way in and Access always sits in front of the controller. Don't turn them back on. A `*.workers.dev` URL would skip Access: the Worker would still refuse controller API calls without a valid Access token, but the page itself would be exposed.
 
@@ -111,7 +113,7 @@ In the Cloudflare dashboard, go to **Workers & Pages → xchange → Settings �
 - **Build command**: leave empty
 - **Deploy command**: `npm run deploy`
 
-From then on, every push to `main` deploys, including new finale images and new database migrations.
+From then on, every push to `main` deploys, including new finale images and new database migrations. The build uses the Node version in `.node-version`, which is new enough for the self-check that runs before each deploy.
 
 `npm run deploy` matters here. With plain `npx wrangler deploy`, the image list isn't generated, so the reveal falls back to the 😏 emoji, and new migrations aren't applied.
 

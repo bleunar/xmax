@@ -211,6 +211,8 @@ assert.equal((await rawCall('GET', `/controller/api/photos/${(await api('GET', '
 
 // Event details.
 assert.equal((await api('PUT', 'event', { venue: 'x', date: '2026-13-45', min_price: '5' })).status, 400, 'bad date');
+assert.equal((await api('PUT', 'event', { date: '2026-02-31' })).status, 400, 'impossible date (would roll over to March)');
+assert.equal((await api('PUT', 'event', { date: '2028-02-29' })).status, 200, 'leap day is a real date');
 assert.equal((await api('PUT', 'event', { venue: 'x', date: '2026-12-20', time: '25:00' })).status, 400, 'bad time');
 assert.equal((await api('PUT', 'event', { venue: 'x', date: '2026-12-20', min_price: '-5' })).status, 400, 'negative price');
 assert.equal((await api('PUT', 'event', { venue: 'x'.repeat(121) })).status, 400, 'venue too long');
@@ -278,9 +280,13 @@ assert.equal((await call('GET', '/gift/anything')).status, 200, 'gift page is se
 const log500 = console.error;
 console.error = () => {};
 const broken = await worker.fetch(new Request('http://localhost:8787/api/gift/x'), { ...live, DB: { prepare: () => { throw new Error('secret table x'); } } });
+// ...but a verified admin gets the real reason, so a Gmail setup problem can be fixed.
+const noGmail = await worker.fetch(new Request('http://localhost:8787/controller/api/test-email', { method: 'POST' }), { ...live, GMAIL_APP_PASSWORD: undefined });
 console.error = log500;
 assert.equal(broken.status, 500);
 assert.ok(!JSON.stringify(await broken.json()).includes('secret'));
+assert.equal(noGmail.status, 500);
+assert.match((await noGmail.json()).error, /GMAIL_USER and GMAIL_APP_PASSWORD secrets are not set/);
 
 assert.equal((await api('POST', 'reset')).data.assignments.length, 0);
 assert.equal((await call('GET', `/api/gift/${tok.token}`)).status, 404, 'reset invalidates links');

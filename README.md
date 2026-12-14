@@ -24,7 +24,7 @@ The only dependency is `wrangler` (dev).
 
 ## Quick start (local)
 
-Requires Node 20.6+.
+Requires Node 22.15+. The self-check uses Node's built-in SQLite, and `npm run deploy` runs it first.
 
 ```sh
 npm install

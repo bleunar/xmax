@@ -153,10 +153,11 @@
     animation: hang 1.5s cubic-bezier(.3, .7, .3, 1) .2s both, sway 5.5s ease-in-out 1.7s infinite; }
   .polaroid::before { content: ""; position: absolute; z-index: -1; left: 50%; bottom: 100%; width: 3px; height: 100vh; translate: -50% 0; background: repeating-linear-gradient(180deg, #fff 0 5px, #c8102e 5px 10px); }
   .polaroid::after { content: ""; position: absolute; left: 50%; top: 0; width: 16px; height: 16px; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #c8102e 70%); box-shadow: 0 1px 3px #0006; }
-  .photo-frame { position: relative; aspect-ratio: 1; overflow: hidden; background: #2a1a14; border-radius: 2px; }
+  .photo-frame { position: relative; aspect-ratio: 1; overflow: hidden; background: #2a1a14; border-radius: 2px; container-type: inline-size; }
   .photo, .initials { position: absolute; inset: 0; width: 100%; height: 100%; animation: develop 2.2s ease-out 1.5s both; }
   .photo { object-fit: cover; }
-  .initials { display: none; place-items: center; font-size: calc(var(--w) * .34); font-weight: 900; color: var(--cream); background: radial-gradient(circle at 30% 25%, #1b6b47, var(--green-deep)); }
+  /* Sized from the photo square itself (cqi), which is much narrower than the polaroid on landscape phones. */
+  .initials { display: none; place-items: center; font-size: 38cqi; font-weight: 900; color: var(--cream); background: radial-gradient(circle at 30% 25%, #1b6b47, var(--green-deep)); }
   html.nophoto .photo { display: none; }
   html.nophoto .initials { display: grid; }
   .shine { position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, #fffc 50%, transparent 65%); translate: -120% 0; animation: shine 1s ease-in-out 3.5s forwards; }
@@ -339,7 +340,7 @@
           <div><small>Your theme</small><div class="val" data-k="theme"></div></div>
           <dl class="event">
             <div data-ev="venue"><dt>📍 Venue</dt><dd></dd></div>
-            <div data-ev="date"><dt>🗓 Date</dt><dd></dd></div>
+            <div data-ev="date"><dt>📅 Date</dt><dd></dd></div>
             <div data-ev="price"><dt>💰 Minimum gift price</dt><dd></dd></div>
           </dl>
         </div>

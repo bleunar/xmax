@@ -13,6 +13,8 @@ const DEMO = {
   photo: '/api/gift/demo/photo',
   event: { venue: 'Casa de Santa, Main Street', date: '2026-12-20', time: '18:00', min_price: 500 },
 };
+// Real calendar dates only. Date.parse('2026-02-31') doesn't fail: it rolls over to March 3, so compare the round trip.
+const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().startsWith(s);
 const eventReady = (e) => Boolean(e?.venue && e.event_date && e.min_price !== null && e.min_price !== undefined);
 const toB64 = (u8) => {
   let out = '';
@@ -42,18 +44,21 @@ export default {
 
 async function route(req, env) {
   const url = new URL(req.url);
+  let admin = false;
   try {
     if (url.pathname.startsWith('/gift/')) return await env.ASSETS.fetch(new Request(new URL('/gift', url)));
     const g = url.pathname.match(/^\/api\/gift\/([\w-]+)(\/opened|\/photo)?$/);
     if (g) return await gift(env, req, g[1], g[2]);
     if (url.pathname.startsWith('/controller/api/')) {
-      if (!(await isAdmin(req, env))) return fail('Forbidden', 403);
+      if (!(admin = await isAdmin(req, env))) return fail('Forbidden', 403);
       return await controller(req, env, url);
     }
     return new Response('Not found', { status: 404 });
   } catch (e) {
     console.error(e);
-    return fail('Something went wrong on the server.', 500);
+    // A verified admin gets the real reason (such as Gmail refusing the app password), so setup problems
+    // can be fixed. Everyone else gets a generic message, so internals never leak.
+    return fail(admin ? e.message : 'Something went wrong on the server.', 500);
   }
 }
 
@@ -240,7 +245,7 @@ async function controller(req, env, url) {
       const [venue, date, time] = [text(body.venue), text(body.date), text(body.time)];
       const price = text(body.min_price);
       if (venue.length > MAX.label) return fail(`The venue can be at most ${MAX.label} characters`);
-      if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)))) return fail('That date is not valid');
+      if (date && !isDate(date)) return fail('That date is not valid');
       if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return fail('That time is not valid');
       if (price && !/^\d{1,7}$/.test(price)) return fail('The minimum price must be a whole number, 0 or more');
       await q(
