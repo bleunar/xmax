@@ -295,6 +295,15 @@ async function controller(req, env, url) {
       await db.batch([unstage, q('INSERT INTO participants (name, nickname, email, rsvp, invite_token) VALUES (?, ?, ?, ?, ?)', name, nickname, email, rsvp, crypto.randomUUID())]);
       break;
     }
+    case 'PUT participants': {
+      // Fixing a name never changes the draw, so it is allowed at any time, even after sending.
+      const name = text(body.name);
+      if (!name) return fail('Name is required');
+      if (name.length > MAX.name) return fail(`Names can be at most ${MAX.name} characters`);
+      if (!s.participants.some((p) => p.id === Number(id))) return fail('No such participant', 404);
+      await q('UPDATE participants SET name = ? WHERE id = ?', name, Number(id)).run();
+      break;
+    }
     case 'DELETE participants':
       await db.batch([unstage, q('DELETE FROM exclusions WHERE a = ?1 OR b = ?1', Number(id)), q('DELETE FROM participants WHERE id = ?', Number(id))]);
       break;

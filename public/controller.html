@@ -80,6 +80,8 @@
   .person { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(0, 1.2fr) 250px; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
   .person:first-child { padding-top: 0; }
   .who strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
+  .who .rename { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
+  .who .rename input { flex: 1 1 100%; height: 32px; }
   .who span, .email { color: var(--muted); font-size: .88rem; overflow-wrap: anywhere; }
   .row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; }
   .person.declined .who, .person.declined .email { opacity: .55; }
@@ -468,6 +470,23 @@ function setAnswer(p, status) {
 }
 
 // Photos stay editable after sending, so these buttons are not .lockable.
+// Swaps the name for a small edit form. Names can be fixed at any time, even after sending.
+function editName(p, who) {
+  const input = h('input', { value: p.name, maxLength: 80, required: true, ariaLabel: `Name of ${p.name}` });
+  const form = h('form', { className: 'rename' }, input,
+    h('button', { className: 'link', textContent: 'Save' }),
+    h('button', { className: 'link', type: 'button', textContent: 'Cancel', onclick: () => render(S) }));
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (input.value.trim() === p.name) return render(S);
+    await act('PUT', `participants/${p.id}`, { name: input.value });
+  });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Escape') render(S); });
+  who.firstElementChild.replaceWith(form);
+  input.focus();
+  input.select();
+}
+
 function personRow(p) {
   const avatar = h('button', {
     className: `avatar${p.has_photo ? ' has' : ''}`, type: 'button',
@@ -483,10 +502,11 @@ function personRow(p) {
     actions.append(link('Reopen', 'Reopen the answer of', () => setAnswer(p, 'pending'), 'lockable'));
   }
   if (p.has_photo) actions.append(h('button', { className: 'link', type: 'button', textContent: 'Remove photo', ariaLabel: `Remove ${p.name}'s photo`, onclick: () => act('DELETE', `photos/${p.id}`) }));
-  actions.append(link('Remove', 'Remove', () => act('DELETE', `participants/${p.id}`), 'danger lockable'));
+  actions.append(link('Rename', 'Rename', () => editName(p, who)), link('Remove', 'Remove', () => act('DELETE', `participants/${p.id}`), 'danger lockable'));
   const [kind, label] = answer(p);
+  const who = h('div', { className: 'who' }, h('strong', { textContent: p.name }), p.nickname ? h('span', { textContent: p.nickname }) : h('span', { className: 'nonick', textContent: 'No nickname yet' }));
   return h('li', { className: `person ${p.rsvp}` }, avatar,
-    h('div', { className: 'who' }, h('strong', { textContent: p.name }), p.nickname ? h('span', { textContent: p.nickname }) : h('span', { className: 'nonick', textContent: 'No nickname yet' })),
+    who,
     h('div', { className: 'email' }, p.email, h('div', { className: `state ${kind}`, textContent: label, title: p.invite_error ?? '' })),
     actions);
 }

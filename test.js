@@ -249,6 +249,17 @@ assert.equal(smtp.length, 1, 'only one SMTP session');
 assert.equal(smtp[0].filter((l) => l.startsWith('RCPT TO')).length, 3, 'one email each');
 st = (await api('GET', 'state')).data;
 assert.ok(st.locked && st.assignments.every((a) => a.sent_at && !a.sending_by));
+// Renaming is allowed at any time, even after sending, and keeps the draw.
+const annNow = st.assignments.find((a) => a.giver_name === 'Ann');
+assert.equal((await api('PUT', `participants/${annNow.giver_id}`, { name: '   ' })).status, 400, 'empty name');
+assert.equal((await api('PUT', `participants/${annNow.giver_id}`, { name: 'x'.repeat(81) })).status, 400, 'name too long');
+assert.equal((await api('PUT', 'participants/999', { name: 'Ghost' })).status, 404, 'unknown participant');
+assert.equal((await api('PUT', 'participants/abc', { name: 'Ghost' })).status, 400, 'bad id');
+let renamed = (await api('PUT', `participants/${annNow.giver_id}`, { name: '  Ann Marie ' })).data;
+assert.equal(renamed.participants.find((p) => p.id === annNow.giver_id).name, 'Ann Marie', 'trimmed and saved');
+assert.equal(renamed.assignments.length, st.assignments.length, 'rename keeps the draw');
+assert.equal((await call('GET', `/api/gift/${annNow.token}`)).data.giver, 'Ann Marie', 'reveal shows the new name');
+await api('PUT', `participants/${annNow.giver_id}`, { name: 'Ann' });
 assert.equal((await api('POST', 'participants', { name: 'Late', nickname: 'L', email: 'l@x.com' })).status, 409, 'setup locked after sending');
 assert.equal((await api('POST', 'send')).status, 409, 'nothing left to send');
 

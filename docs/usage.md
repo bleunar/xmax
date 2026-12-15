@@ -49,7 +49,7 @@ Add each person with:
 
 Only the person who drew someone ever sees that person's photo.
 
-To fix a typo, click **Remove** next to the person and add them again.
+To fix a misspelled name, click **Rename** next to the person, edit it and press **Save** (Esc or **Cancel** keeps the old one). This works at any time, even after sending, and it keeps the draw. For any other typo, such as the email, click **Remove** and add them again.
 
 ## 2. Gift themes
 

@@ -37,6 +37,7 @@ Every call returns the full state on success: `{ participants, themes, exclusion
 | `PUT rsvp/<id>` | `{ status, nickname? }` | Admin override: `pending` (reopen), `confirmed` or `declined`. Confirming needs a nickname |
 | `PUT settings` | `{ allow_nickname, allow_photo }` | What invitees may do on the join page |
 | `POST invite` | `{ remind? }` | Emails invitations (people not yet invited), or reminders (invited, no answer). Refused while a draw exists |
+| `PUT participants/<id>` | `{ name }` | Renames. Allowed after sending, and keeps the staged draw |
 | `DELETE participants/<id>` | | Also removes their exclusions |
 | `PUT event` | `{ venue, date, time?, min_price }` | Any field may be empty while saving. `send` is refused until venue, date and price are set. Allowed after sending |
 | `PUT photos/<id>` | raw `image/jpeg` body | At most 300 KB, checked by magic bytes. Allowed after sending |

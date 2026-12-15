@@ -55,6 +55,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Participants can be renamed from the controller (**Rename** next to their name). It works at any time, even after sending, and keeps the draw.
 - Invitations. Add people by name and email and press **Send invitations**. Each person gets a private link to a short page (`/join/<token>`) where they answer yes or no, in the same Christmas style as the reveal. Only people who say yes are drawn.
   - Each person shows their answer in the controller (not invited yet, invited, confirmed, declined). **Send invitations** and **Remind** email only the right people, with the same protection against double-sending as the assignment emails.
   - Answers are final for the invitee. The admin can confirm, decline or reopen anyone, and gets a nickname prompt when confirming someone without one.
